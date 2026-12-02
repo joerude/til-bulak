@@ -1,0 +1,1318 @@
+import {
+  DECKS,
+  FLASHCARDS,
+  CASE_CHEATSHEET,
+  GRAMMAR_DRILLS,
+  READINGS,
+  JOURNAL_PROMPTS,
+} from '/data/kyrgyz-content.js';
+import { store } from '/js/store.js';
+import {
+  KYRGYZ_KB_ROWS,
+  SPECIAL_KYRGYZ_LETTERS,
+  applySpecialShortcuts,
+  transliterateToKyrgyz,
+  insertAtCursor,
+  normalizeKyrgyzAnswer,
+} from '/js/kyrgyz-input.js';
+
+const KYRGYZ_MONTHS = [
+  'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
+  'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь',
+];
+
+const ui = {
+  view: 'home',
+  lastFocusedInput: null,
+
+  // Flashcards
+  selectedDeck: 'due',
+  cardIndex: 0,
+  cardFlipped: false,
+  typingMode: false,
+  typingResult: null,
+  sessionQueue: [],
+
+  // Grammar
+  grammarFilter: 'all',
+  grammarIndex: 0,
+  grammarSelected: null,
+  grammarTypeMode: false,
+  grammarTypedResult: null,
+  showCheatsheet: false,
+  grammarOrder: [],
+
+  // Reading
+  readingId: READINGS[0].id,
+  clozeMode: false,
+  selectedGlossKey: null,
+  readingAnswers: {},
+
+  // Journal
+  promptIndex: 0,
+  journalDraft: '',
+  showKeyboard: false,
+  recorder: null,
+  recordingChunks: [],
+  isRecording: false,
+  recordedAudioUrl: null,
+};
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getAllCards() {
+  return [...(store.state.customCards || []), ...FLASHCARDS];
+}
+
+function getDueCount() {
+  return getAllCards().filter((c) => store.isCardDue(c.id)).length;
+}
+
+function showToast(message) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.2s ease';
+    setTimeout(() => toast.remove(), 220);
+  }, 2000);
+}
+
+function formatKyrgyzDate() {
+  const d = new Date();
+  return `${d.getDate()}-${KYRGYZ_MONTHS[d.getMonth()]}, ${d.getFullYear()}`;
+}
+
+function getTimeGreeting() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return 'Кутман таң.';
+  if (h >= 12 && h < 18) return 'Кутман күн.';
+  return 'Кутман кеч.';
+}
+
+function getWordOfTheDay() {
+  const dayNum = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
+  const vocab = FLASHCARDS.filter((c) => c.deck !== 'proverbs');
+  return vocab[dayNum % vocab.length];
+}
+
+function getProverbOfTheDay() {
+  const proverbs = FLASHCARDS.filter((c) => c.deck === 'proverbs');
+  const dayNum = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
+  return proverbs[dayNum % proverbs.length];
+}
+
+function buildFlashcardQueue(deckFilter) {
+  const all = getAllCards();
+  let list;
+  if (deckFilter === 'due') list = all.filter((c) => store.isCardDue(c.id));
+  else if (deckFilter === 'all') list = [...all];
+  else if (deckFilter === 'custom') list = [...(store.state.customCards || [])];
+  else list = all.filter((c) => c.deck === deckFilter);
+
+  list.sort((a, b) => Number(store.isCardDue(b.id)) - Number(store.isCardDue(a.id)));
+  return list;
+}
+
+function resetFlashcardQueue(deckFilter = ui.selectedDeck) {
+  ui.selectedDeck = deckFilter;
+  ui.sessionQueue = buildFlashcardQueue(deckFilter);
+  ui.cardIndex = 0;
+  ui.cardFlipped = false;
+  ui.typingResult = null;
+}
+
+function getRefLang() {
+  return store.state.settings?.refLang || 'both';
+}
+
+function refHtml(ru, en, { inline = false } = {}) {
+  const lang = getRefLang();
+  const hasRu = Boolean(ru && ru.trim());
+  const hasEn = Boolean(en && en.trim());
+  if (!hasRu && !hasEn) return '';
+  if (lang === 'ru') return escapeHtml(hasRu ? ru : en);
+  if (lang === 'en') return escapeHtml(hasEn ? en : ru);
+  if (hasRu && hasEn && ru.trim() !== en.trim()) {
+    return inline
+      ? `${escapeHtml(ru)} <span style="color:var(--ink-muted);">· ${escapeHtml(en)}</span>`
+      : `${escapeHtml(ru)}<span class="ref-secondary">${escapeHtml(en)}</span>`;
+  }
+  return escapeHtml(hasRu ? ru : en);
+}
+
+function refText(ru, en) {
+  const lang = getRefLang();
+  if (lang === 'ru') return ru || en || '';
+  if (lang === 'en') return en || ru || '';
+  if (ru && en && ru !== en) return `${ru} · ${en}`;
+  return ru || en || '';
+}
+
+function buildGrammarOrder(filter = ui.grammarFilter) {
+  let drills = [...GRAMMAR_DRILLS];
+  if (filter === 'cases') {
+    drills = drills.filter((d) => !['Этиш', 'Таандык'].includes(d.category));
+  } else if (filter === 'verbs') {
+    drills = drills.filter((d) => ['Этиш', 'Таандык'].includes(d.category));
+  }
+  ui.grammarOrder = drills;
+  ui.grammarIndex = 0;
+  ui.grammarSelected = null;
+  ui.grammarTypedResult = null;
+}
+
+function updateTopbar() {
+  const due = getDueCount();
+  const countEl = document.getElementById('nav-due-count');
+  if (countEl) {
+    countEl.textContent = due > 0 ? String(due) : '';
+  }
+  document.querySelectorAll('.nav-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.view === ui.view);
+  });
+  const lang = getRefLang();
+  document.querySelectorAll('.ref-lang-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.refLang === lang);
+  });
+}
+
+// === VIEW 1: TODAY (Бүгүн) ===
+function renderHome() {
+  const allCards = getAllCards();
+  const dueCount = getDueCount();
+  const masteredCount = allCards.filter((c) => store.isCardMastered(c.id)).length;
+  const gStats = store.state.grammarStats || { attempted: 0, correct: 0 };
+  const readDone = (store.state.completedReadings || []).length;
+  const entriesCount = (store.state.journalEntries || []).length;
+
+  const wotd = getWordOfTheDay();
+  const proverb = getProverbOfTheDay();
+
+  const deckRows = DECKS.map((deck) => {
+    const cards = allCards.filter((c) => c.deck === deck.id);
+    const mastered = cards.filter((c) => store.isCardMastered(c.id)).length;
+    return `
+      <button type="button" class="index-row" data-open-deck="${deck.id}">
+        <div>
+          <span class="index-row-title">${escapeHtml(deck.title)}</span>
+          <span class="index-row-sub">${escapeHtml(deck.subtitle)}</span>
+        </div>
+        <span class="index-row-meta">${mastered} / ${cards.length}</span>
+        <span class="index-row-arrow">→</span>
+      </button>
+    `;
+  }).join('');
+
+  return `
+    <section class="today-masthead">
+      <div class="today-date">${formatKyrgyzDate()}</div>
+      <h1 class="today-greeting">${getTimeGreeting()}</h1>
+    </section>
+
+    <article class="featured-entry">
+      <div class="kicker">Күндүн сөзү</div>
+      <div class="featured-word">${escapeHtml(wotd.kyrgyz)}</div>
+      <div class="featured-meaning">${refHtml(wotd.meaningRu, wotd.meaning)}</div>
+      <blockquote class="featured-quote">
+        ${escapeHtml(wotd.example)}
+        <small>${refHtml(wotd.exampleRu, wotd.exampleEn)}</small>
+      </blockquote>
+    </article>
+
+    <div class="proverb-strip">
+      <div class="proverb-text">«${escapeHtml(proverb.kyrgyz)}»</div>
+      <div class="proverb-trans">${refHtml(proverb.meaningRu, proverb.meaning)}</div>
+    </div>
+
+    <div class="section-label">
+      <h2>Күндүк машыгуу</h2>
+      <span class="kicker">${masteredCount} / ${allCards.length} сөз өздөштүрүлдү</span>
+    </div>
+
+    <div class="index-list">
+      <button type="button" class="index-row" data-go="flashcards" data-deck="due">
+        <div>
+          <span class="index-row-title">Сөздүк кайталоо</span>
+          <span class="index-row-sub">Аралыктуу кайталоо жана жазып текшерүү</span>
+        </div>
+        <span class="index-row-meta">${dueCount} кайталоо</span>
+        <span class="index-row-arrow">→</span>
+      </button>
+
+      <button type="button" class="index-row" data-go="grammar">
+        <div>
+          <span class="index-row-title">Жөндөмөлөр жана үндөштүк</span>
+          <span class="index-row-sub">6 жөндөмө, этиштер жана таандык мүчөлөр</span>
+        </div>
+        <span class="index-row-meta">${gStats.attempted ? `${gStats.correct}/${gStats.attempted} туура` : `${GRAMMAR_DRILLS.length} көнүгүү`}</span>
+        <span class="index-row-arrow">→</span>
+      </button>
+
+      <button type="button" class="index-row" data-go="reading">
+        <div>
+          <span class="index-row-title">Окуу жана боштуктар</span>
+          <span class="index-row-sub">Түшүндүрмөлүү кыргызча тексттер</span>
+        </div>
+        <span class="index-row-meta">${readDone} / ${READINGS.length} окулду</span>
+        <span class="index-row-arrow">→</span>
+      </button>
+
+      <button type="button" class="index-row" data-go="journal">
+        <div>
+          <span class="index-row-title">Күндөлүк жана үн машыгуусу</span>
+          <span class="index-row-sub">Кыргызча эркин жазуу жана сүйлөп угуу</span>
+        </div>
+        <span class="index-row-meta">${entriesCount} жазма</span>
+        <span class="index-row-arrow">→</span>
+      </button>
+    </div>
+
+    <div class="section-label">
+      <h2>Сөздүк топтомдору</h2>
+      <button type="button" class="text-link" id="home-add-word-btn">+ Жеке сөз кошуу</button>
+    </div>
+
+    <div class="index-list">${deckRows}</div>
+  `;
+}
+
+// === VIEW 2: FLASHCARDS (Сөздүк) ===
+function renderFlashcards() {
+  const all = getAllCards();
+  const dueCount = getDueCount();
+  const customCount = (store.state.customCards || []).length;
+  const dir = store.state.settings.flashcardDirection || 'ky-en';
+
+  if (ui.sessionQueue.length === 0) {
+    ui.sessionQueue = buildFlashcardQueue(ui.selectedDeck);
+  }
+
+  const card = ui.sessionQueue[ui.cardIndex];
+
+  const options = [
+    { id: 'due', label: `Кайталоо керек (${dueCount})` },
+    { id: 'all', label: `Бардык сөздөр (${all.length})` },
+    { id: 'custom', label: `Менин сөздөрүм (${customCount})` },
+    ...DECKS.map((d) => ({
+      id: d.id,
+      label: `${d.title} (${all.filter((c) => c.deck === d.id).length})`,
+    })),
+  ]
+    .map(
+      (o) => `<option value="${o.id}" ${ui.selectedDeck === o.id ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
+    )
+    .join('');
+
+  let bodyHtml = '';
+
+  if (!card) {
+    bodyHtml = `
+      <div class="index-card" style="justify-content:center; text-align:center;">
+        <div>
+          <p class="card-term" style="font-size:1.55rem;">Бул топтом аяктады.</p>
+          <p class="card-prompt-hint" style="margin-bottom:24px;">Кайталоо үчүн башка топтомду тандаңыз же жаңы сөз кошуңуз.</p>
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-ink" id="reset-all-deck-btn">Бардыгын кайталоо</button>
+            <button type="button" class="btn btn-outline" id="empty-add-word-btn">Сөз кошуу</button>
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    const frontPrimary = dir === 'ky-en' ? escapeHtml(card.kyrgyz) : refHtml(card.meaningRu, card.meaning);
+    const frontSub = dir === 'ky-en' ? 'Маанисин эстеңиз' : 'Кыргызчасын эстеңиз';
+    const deckMeta = DECKS.find((d) => d.id === card.deck);
+    const deckName = card.isCustom ? 'Менин сөздөрүм' : deckMeta ? deckMeta.title : 'Сөздүк';
+    const srsInfo = store.state.srs[card.id];
+    const intervalText = !srsInfo ? 'Жаңы' : srsInfo.interval === 0 ? 'Бүгүн' : `${srsInfo.interval} күн`;
+
+    const typingArea =
+      ui.typingMode && !ui.cardFlipped
+        ? `
+          <form id="fc-typing-form" class="inline-check-form">
+            <input type="text" id="fc-typing-input" class="text-input" style="width:280px;" data-ky-input="true" placeholder="Кыргызчасын жазыңыз (o'→ө, u'→ү, n'→ң)" autocomplete="off" />
+            <button type="submit" class="btn btn-ink">Текшерүү</button>
+          </form>
+        `
+        : '';
+
+    const typingFeedback = ui.typingResult
+      ? `
+        <div class="note-box ${ui.typingResult.ok ? 'ok' : 'err'}">
+          ${
+            ui.typingResult.ok
+              ? `Туура: <strong>${escapeHtml(ui.typingResult.expected)}</strong>`
+              : `Сиз жаздыңыз: «${escapeHtml(ui.typingResult.typed)}» — Туурасы: <strong>${escapeHtml(ui.typingResult.expected)}</strong>`
+          }
+        </div>
+      `
+      : '';
+
+    bodyHtml = `
+      <div class="index-card">
+        <div class="index-card-top">
+          <span>${escapeHtml(deckName)} · ${ui.cardIndex + 1} / ${ui.sessionQueue.length}</span>
+          <span style="display:inline-flex; gap:12px; align-items:center;">
+            <span>${intervalText}</span>
+            ${card.isCustom ? `<button type="button" class="text-link" id="delete-custom-card-btn" data-id="${card.id}">Өчүрүү</button>` : ''}
+          </span>
+        </div>
+
+        <div class="index-card-body">
+          <h2 class="card-term" ${dir !== 'ky-en' ? 'style="font-size:1.65rem;"' : ''}>${frontPrimary}</h2>
+          ${!ui.cardFlipped ? `<div class="card-prompt-hint">${frontSub}</div>` : ''}
+          ${typingArea}
+          ${typingFeedback}
+
+          ${
+            ui.cardFlipped
+              ? `
+                <div class="card-reveal">
+                  <div class="card-meaning">${dir === 'ky-en' ? refHtml(card.meaningRu, card.meaning) : escapeHtml(card.kyrgyz)}</div>
+                  ${
+                    card.example
+                      ? `
+                        <div class="card-example">
+                          ${escapeHtml(card.example)}
+                          ${card.exampleRu || card.exampleEn ? `<div class="card-example-en">${refHtml(card.exampleRu, card.exampleEn)}</div>` : ''}
+                        </div>
+                      `
+                      : ''
+                  }
+                  ${card.noteRu || card.note ? `<div class="card-note">${refHtml(card.noteRu, card.note)}</div>` : ''}
+                </div>
+              `
+              : `
+                <div style="margin-top:32px;">
+                  <button type="button" class="btn btn-ink" id="flip-card-btn" style="min-width:170px;">Жообун көрүү</button>
+                </div>
+              `
+          }
+        </div>
+      </div>
+
+      ${
+        ui.cardFlipped
+          ? `
+            <div class="srs-bar">
+              <button type="button" class="srs-choice again" data-srs-rate="again">
+                <strong>Кайра</strong>
+                <span>1 · Бүгүн</span>
+              </button>
+              <button type="button" class="srs-choice hard" data-srs-rate="hard">
+                <strong>Кыйын</strong>
+                <span>2 · 1 күн</span>
+              </button>
+              <button type="button" class="srs-choice good" data-srs-rate="good">
+                <strong>Жакшы</strong>
+                <span>3 · 1–4 күн</span>
+              </button>
+              <button type="button" class="srs-choice easy" data-srs-rate="easy">
+                <strong>Оңой</strong>
+                <span>4 · Узак</span>
+              </button>
+            </div>
+          `
+          : `<div class="kbd-hint"><kbd>Space</kbd> ачуу · <kbd>1</kbd>–<kbd>4</kbd> баалоо</div>`
+      }
+    `;
+  }
+
+  return `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Сөздүк</h1>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" id="open-add-card-btn">+ Сөз кошуу</button>
+      </div>
+    </div>
+
+    <div class="toolbar-row">
+      <select id="deck-select" class="deck-select" aria-label="Топтом тандоо">${options}</select>
+
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <div class="segmented" role="group" aria-label="Багыт">
+          <button type="button" class="${dir === 'ky-en' ? 'active' : ''}" data-fc-dir="ky-en">Кыргызча → Мааниси</button>
+          <button type="button" class="${dir === 'en-ky' ? 'active' : ''}" data-fc-dir="en-ky">Мааниси → Кыргызча</button>
+        </div>
+        <button type="button" class="btn ${ui.typingMode ? 'btn-ink' : 'btn-outline'} btn-sm" id="toggle-fc-typing-btn">
+          Жазып текшерүү
+        </button>
+      </div>
+    </div>
+
+    ${bodyHtml}
+  `;
+}
+
+// === VIEW 3: GRAMMAR (Жөндөмө) ===
+function renderGrammar() {
+  if (ui.grammarOrder.length === 0) {
+    buildGrammarOrder(ui.grammarFilter);
+  }
+  const drill = ui.grammarOrder[ui.grammarIndex % ui.grammarOrder.length];
+  const stats = store.state.grammarStats || { attempted: 0, correct: 0 };
+
+  const filled = ui.grammarSelected
+    ? ui.grammarSelected
+    : ui.grammarTypedResult
+      ? ui.grammarTypedResult.typed
+      : '_____';
+  const sentenceHtml = escapeHtml(drill.prompt).replace(
+    '_____',
+    `<span class="drill-blank">${escapeHtml(filled)}</span>`
+  );
+
+  const isAnswered = ui.grammarSelected !== null || ui.grammarTypedResult !== null;
+  const isCorrect =
+    ui.grammarSelected !== null
+      ? ui.grammarSelected === drill.answer
+      : ui.grammarTypedResult?.ok;
+
+  const interactionHtml = ui.grammarTypeMode
+    ? `
+      <form id="grammar-type-form" class="inline-check-form" style="justify-content:flex-start;">
+        <input type="text" id="grammar-type-input" class="text-input" style="width:260px;" data-ky-input="true" placeholder="Туура формасы (o'→ө, u'→ү, n'→ң)" ${isAnswered ? 'disabled' : ''} autocomplete="off" />
+        <button type="submit" class="btn btn-ink" ${isAnswered ? 'disabled' : ''}>Текшерүү</button>
+      </form>
+    `
+    : `
+      <div class="choices-grid">
+        ${drill.options
+          .map((opt) => {
+            let cls = '';
+            if (isAnswered) {
+              if (opt === drill.answer) cls = 'ok';
+              else if (opt === ui.grammarSelected) cls = 'err';
+            }
+            return `<button type="button" class="choice-btn ${cls}" data-grammar-opt="${escapeHtml(opt)}" ${isAnswered ? 'disabled' : ''}>${escapeHtml(opt)}</button>`;
+          })
+          .join('')}
+      </div>
+    `;
+
+  const cheatsheetHtml = ui.showCheatsheet
+    ? `
+      <section class="ref-panel">
+        <div class="kicker">Шпаргалка · Үндөштүк жана 6 жөндөмө</div>
+        <p style="font-size:0.88rem; color:var(--ink-soft); margin:8px 0 0;">
+          Жоон үндүүлөр (<em>а, ы, о, у</em>) жоон мүчө, ичке үндүүлөр (<em>э/е, и, ө, ү</em>) ичке мүчө кабыл алат.
+          <em>«у»</em> дан кийин Барыш/Жатыш/Чыгыш мүчөлөрү <em>«а»</em> менен (<em>жумушта, сууга</em>), ал эми <em>«ү»</em> дөн кийин <em>«ө»</em> менен (<em>үйдө, күнгө</em>) келет.
+        </p>
+        <table class="ref-table">
+          <thead>
+            <tr>
+              <th>Жөндөмө</th>
+              <th>Суроосу</th>
+              <th>Мүчөлөрү</th>
+              <th>Мисалдар</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${CASE_CHEATSHEET.map(
+              (row) => `
+              <tr>
+                <td>
+                  <strong>${escapeHtml(row.name)}</strong>
+                  <span class="ref-secondary" style="font-size:0.78rem;">${refText(row.nameRu, row.nameEn)}</span>
+                </td>
+                <td>${escapeHtml(row.question)}</td>
+                <td><code>${escapeHtml(row.suffixes)}</code></td>
+                <td>${escapeHtml(row.examples)}</td>
+              </tr>
+            `
+            ).join('')}
+          </tbody>
+        </table>
+      </section>
+    `
+    : '';
+
+  return `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Жөндөмө жана Грамматика</h1>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="text-link" id="toggle-cheatsheet-btn">
+          ${ui.showCheatsheet ? 'Жадыбалды жабуу' : '6 жөндөмө жадыбалы'}
+        </button>
+      </div>
+    </div>
+
+    <div class="toolbar-row">
+      <div class="segmented" role="group" aria-label="Бөлүм">
+        <button type="button" class="${ui.grammarFilter === 'all' ? 'active' : ''}" data-grammar-filter="all">Бардыгы</button>
+        <button type="button" class="${ui.grammarFilter === 'cases' ? 'active' : ''}" data-grammar-filter="cases">Жөндөмөлөр</button>
+        <button type="button" class="${ui.grammarFilter === 'verbs' ? 'active' : ''}" data-grammar-filter="verbs">Этиш жана Таандык</button>
+      </div>
+
+      <div style="display:flex; gap:12px; align-items:center;">
+        ${stats.attempted ? `<span style="font-size:0.84rem; color:var(--ink-muted);">${stats.correct}/${stats.attempted} туура</span>` : ''}
+        <button type="button" class="btn ${ui.grammarTypeMode ? 'btn-ink' : 'btn-outline'} btn-sm" id="toggle-grammar-type-btn">
+          Кол менен жазуу
+        </button>
+      </div>
+    </div>
+
+    <div class="drill-sheet">
+      <div class="drill-meta">
+        <span>${escapeHtml(drill.category)} (${escapeHtml(refText(drill.categoryRu, drill.categoryEn))}) · Уңгу: <strong>${escapeHtml(drill.stem)}</strong></span>
+        <span>${(ui.grammarIndex % ui.grammarOrder.length) + 1} / ${ui.grammarOrder.length}</span>
+      </div>
+
+      <div class="drill-sentence">${sentenceHtml}</div>
+      <div class="drill-translation">${refHtml(drill.translationRu, drill.translation)}</div>
+
+      ${interactionHtml}
+
+      ${
+        isAnswered
+          ? `
+            <div class="note-box ${isCorrect ? 'ok' : 'err'}">
+              <div style="font-weight:600; margin-bottom:4px;">
+                ${isCorrect ? 'Туура.' : `Туура формасы: ${escapeHtml(drill.answer)}`}
+              </div>
+              <div>${refHtml(drill.explanationRu, drill.explanation)}</div>
+            </div>
+            <div style="margin-top:18px; display:flex; justify-content:flex-end;">
+              <button type="button" class="btn btn-ink" id="next-grammar-btn">Кийинки →</button>
+            </div>
+          `
+          : ''
+      }
+    </div>
+
+    ${cheatsheetHtml}
+  `;
+}
+
+// === VIEW 4: READING (Окуу) ===
+function renderParagraphInteractive(text, reading) {
+  if (ui.clozeMode) {
+    let html = escapeHtml(text);
+    reading.clozeTargets.forEach((word, i) => {
+      const safe = escapeHtml(word);
+      const regex = new RegExp(`(?<![А-Яа-яӨөҮүҢңЁё])(${safe})(?![А-Яа-яӨөҮүҢңЁё])`, 'i');
+      html = html.replace(
+        regex,
+        `<input class="cloze-input" data-cloze-expected="${safe}" data-ky-input="true" placeholder="${safe.slice(0, 2)}…" aria-label="Боштук ${i + 1}" />`
+      );
+    });
+    return html;
+  }
+
+  const html = escapeHtml(text);
+  const keys = Object.keys(reading.glossary).sort((a, b) => b.length - a.length);
+  if (keys.length === 0) return html;
+  const escapedPattern = keys
+    .map((k) => escapeHtml(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
+  const regex = new RegExp(`(${escapedPattern})`, 'gi');
+  return html.replace(regex, (match) => {
+    const matchedKey = keys.find((k) => k.toLowerCase() === match.toLowerCase()) || match;
+    const activeCls = ui.selectedGlossKey === matchedKey ? 'active-gloss' : '';
+    return `<span class="gloss-word ${activeCls}" data-gloss-key="${escapeHtml(matchedKey)}">${match}</span>`;
+  });
+}
+
+function renderReading() {
+  const reading = READINGS.find((r) => r.id === ui.readingId) || READINGS[0];
+  const completed = new Set(store.state.completedReadings || []);
+
+  const switcherHtml = READINGS.map((r) => {
+    const mark = completed.has(r.id) ? ' · ✓' : '';
+    return `
+      <button type="button" class="reading-tab ${r.id === reading.id ? 'active' : ''}" data-reading-id="${r.id}">
+        ${escapeHtml(r.title)}${mark}
+      </button>
+    `;
+  }).join('');
+
+  const glossEntry = ui.selectedGlossKey ? reading.glossary[ui.selectedGlossKey] : null;
+  const glossBarHtml = glossEntry
+    ? `
+      <div class="gloss-bar">
+        <div>
+          <strong style="font-family:var(--font-serif); font-size:1.08rem; color:var(--crimson);">${escapeHtml(ui.selectedGlossKey)}</strong>
+          <span style="font-size:0.84rem; color:var(--ink-muted); margin-left:8px;">уңгу: ${escapeHtml(glossEntry.base)}</span>
+          <div style="font-size:0.92rem; margin-top:4px;">${refHtml(glossEntry.meaningRu, glossEntry.meaning)}</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="save-gloss-to-deck-btn">+ Сөздүккө кошуу</button>
+      </div>
+    `
+    : '';
+
+  const paragraphsHtml = reading.paragraphs
+    .map((p) => `<p>${renderParagraphInteractive(p, reading)}</p>`)
+    .join('');
+
+  const questionsHtml = reading.questions
+    .map((q, qi) => {
+      const key = `${reading.id}-${qi}`;
+      const chosen = ui.readingAnswers[key];
+      return `
+        <div class="endnote-q">
+          <div class="endnote-q-text">${qi + 1}. ${escapeHtml(q.q)}</div>
+          <div class="endnote-options">
+            ${q.options
+              .map((opt) => {
+                let cls = '';
+                if (chosen) {
+                  if (opt === q.answer) cls = 'ok';
+                  else if (opt === chosen) cls = 'err';
+                }
+                return `<button type="button" class="choice-btn ${cls}" style="padding:10px 14px; font-size:0.96rem; font-family:var(--font-sans);" data-read-q="${key}" data-read-opt="${escapeHtml(opt)}" data-read-ans="${escapeHtml(q.answer)}">${escapeHtml(opt)}</button>`;
+              })
+              .join('')}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Окуу</h1>
+      </div>
+      <div class="segmented" role="group" aria-label="Режим">
+        <button type="button" class="${!ui.clozeMode ? 'active' : ''}" data-cloze-set="false">Окуу</button>
+        <button type="button" class="${ui.clozeMode ? 'active' : ''}" data-cloze-set="true">Боштуктар</button>
+      </div>
+    </div>
+
+    <div class="reading-switcher">${switcherHtml}</div>
+
+    <article class="book-page">
+      <div class="book-header">
+        <div>
+          <h2 class="book-title">${escapeHtml(reading.title)}</h2>
+          <p class="book-sub">${refHtml(reading.subtitleRu, reading.subtitle, { inline: true })}</p>
+        </div>
+        <span class="kicker">${escapeHtml(reading.level)} · ${reading.estimatedMin} мүн</span>
+      </div>
+
+      ${glossBarHtml}
+
+      <div class="prose">${paragraphsHtml}</div>
+
+      ${
+        ui.clozeMode
+          ? `
+            <div style="display:flex; gap:10px; margin-top:26px;">
+              <button type="button" class="btn btn-ink btn-sm" id="check-cloze-btn">Текшерүү</button>
+              <button type="button" class="btn btn-outline btn-sm" id="reveal-cloze-btn">Жоопторду көрүү</button>
+            </div>
+          `
+          : `<p style="font-size:0.82rem; color:var(--ink-muted); margin-top:24px;">Асты чийилген сөздү басып түшүндүрмөсүн көрсөңүз болот.</p>`
+      }
+
+      <div class="endnotes">
+        <div class="kicker">Түшүнүү суроолору</div>
+        ${questionsHtml}
+      </div>
+    </article>
+  `;
+}
+
+// === VIEW 5: WRITING & SPEAKING (Жазуу) ===
+function renderJournal() {
+  const prompt = JOURNAL_PROMPTS[ui.promptIndex % JOURNAL_PROMPTS.length];
+  const entries = store.state.journalEntries || [];
+  const autoTranslit = Boolean(store.state.settings.autoTranslit);
+  const wordCount = ui.journalDraft.trim().split(/\s+/).filter(Boolean).length;
+
+  const hintsHtml = prompt.suggestedWords
+    .map((w) => `<button type="button" class="word-hint-btn" data-insert-word="${escapeHtml(w)}">${escapeHtml(w)}</button>`)
+    .join('');
+
+  const keyboardHtml = ui.showKeyboard
+    ? `
+      <div class="ky-keyboard">
+        ${KYRGYZ_KB_ROWS.map(
+          (row) => `
+          <div class="ky-kb-row">
+            ${row
+              .map(
+                (ch) => `<button type="button" class="ky-kb-key ${SPECIAL_KYRGYZ_LETTERS.has(ch) ? 'special' : ''}" data-kb-char="${ch}">${ch}</button>`
+              )
+              .join('')}
+          </div>
+        `
+        ).join('')}
+      </div>
+    `
+    : '';
+
+  const entriesHtml = entries.length
+    ? entries
+        .map(
+          (e) => `
+        <article class="notebook-entry">
+          <div class="notebook-meta">
+            <span>${escapeHtml(e.date)} · ${e.wordCount} сөз</span>
+            <button type="button" class="text-link" data-delete-entry="${e.id}">Өчүрүү</button>
+          </div>
+          <div class="notebook-prompt">${escapeHtml(e.promptText)}</div>
+          <div class="notebook-body">${escapeHtml(e.content)}</div>
+        </article>
+      `
+        )
+        .join('')
+    : `<p style="color:var(--ink-muted); font-size:0.92rem;">Азырынча сакталган жазмалар жок.</p>`;
+
+  return `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Жазуу</h1>
+      </div>
+      <button type="button" class="text-link" id="next-prompt-btn">
+        Башка тема (${(ui.promptIndex % JOURNAL_PROMPTS.length) + 1}/${JOURNAL_PROMPTS.length})
+      </button>
+    </div>
+
+    <div class="writing-sheet">
+      <div class="prompt-head">
+        <p class="prompt-ky">${escapeHtml(prompt.kyrgyz)}</p>
+        <p class="prompt-en">${refHtml(prompt.russian, prompt.english)}</p>
+        <div class="word-hints">
+          <span style="color:var(--ink-muted);">Сөздөр:</span>
+          ${hintsHtml}
+        </div>
+      </div>
+
+      <textarea id="journal-textarea" class="editor-area" data-ky-input="true" placeholder="Бул жерге кыргызча жазыңыз… (o' → ө, u' → ү, n' → ң)">${escapeHtml(ui.journalDraft)}</textarea>
+
+      <div class="editor-bar">
+        <div class="editor-controls">
+          <label class="check-toggle" title="Латын тамгаларын автоматтык түрдө кыргыз кириллицасына которуу">
+            <input type="checkbox" id="auto-translit-toggle" ${autoTranslit ? 'checked' : ''} />
+            <span>Латын → Кириллица</span>
+          </label>
+          <button type="button" class="text-link" id="toggle-kb-btn">
+            ${ui.showKeyboard ? 'Клавиатураны жабуу' : 'Клавиатура'}
+          </button>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:14px;">
+          <span id="journal-word-count" style="font-size:0.84rem; color:var(--ink-muted);">${wordCount} сөз</span>
+          <button type="button" class="btn btn-ink btn-sm" id="save-journal-btn">Сактоо</button>
+        </div>
+      </div>
+
+      ${keyboardHtml}
+
+      <div class="voice-strip">
+        <div>
+          ${
+            ui.isRecording
+              ? `<span style="color:var(--crimson); font-weight:500;"><span class="rec-dot"></span>Үн жазылууда…</span>`
+              : `<span>Үн машыгуусу — темага кыргызча сүйлөп, кайра угуп көрүңүз.</span>`
+          }
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          ${
+            ui.isRecording
+              ? `<button type="button" class="btn btn-crimson btn-sm" id="stop-rec-btn">Токтотуу</button>`
+              : `<button type="button" class="btn btn-outline btn-sm" id="start-rec-btn">Үн жаздыруу</button>`
+          }
+          ${ui.recordedAudioUrl ? `<audio controls src="${ui.recordedAudioUrl}" style="height:32px;"></audio>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">
+      <h2>Күндөлүк архиви (${entries.length})</h2>
+    </div>
+    ${entriesHtml}
+  `;
+}
+
+// === Render Router ===
+function render() {
+  updateTopbar();
+  const container = document.getElementById('view-container');
+  if (!container) return;
+
+  if (ui.view === 'home') container.innerHTML = renderHome();
+  else if (ui.view === 'flashcards') container.innerHTML = renderFlashcards();
+  else if (ui.view === 'grammar') container.innerHTML = renderGrammar();
+  else if (ui.view === 'reading') container.innerHTML = renderReading();
+  else if (ui.view === 'journal') container.innerHTML = renderJournal();
+
+  bindViewEvents();
+}
+
+// === Event Binding ===
+function bindKyrgyzInputListeners(root = document.getElementById('view-container')) {
+  if (!root) return;
+  root.querySelectorAll('[data-ky-input="true"]').forEach((el) => {
+    el.addEventListener('focus', () => {
+      ui.lastFocusedInput = el;
+    });
+    el.addEventListener('input', () => {
+      const start = el.selectionStart;
+      const before = el.value;
+      const converted = store.state.settings.autoTranslit
+        ? transliterateToKyrgyz(before)
+        : applySpecialShortcuts(before);
+
+      if (converted !== before) {
+        const diff = before.length - converted.length;
+        el.value = converted;
+        const nextPos = Math.max(0, (start ?? converted.length) - diff);
+        el.setSelectionRange(nextPos, nextPos);
+      }
+      if (el.id === 'journal-textarea') {
+        ui.journalDraft = el.value;
+        const wc = el.value.trim().split(/\s+/).filter(Boolean).length;
+        const counter = document.getElementById('journal-word-count');
+        if (counter) counter.textContent = `${wc} сөз`;
+      }
+    });
+  });
+}
+
+function bindViewEvents() {
+  bindKyrgyzInputListeners();
+
+  document.querySelectorAll('[data-go]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.view = btn.dataset.go;
+      if (btn.dataset.deck) resetFlashcardQueue(btn.dataset.deck);
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-open-deck]').forEach((row) => {
+    row.addEventListener('click', () => {
+      ui.view = 'flashcards';
+      resetFlashcardQueue(row.dataset.openDeck);
+      render();
+    });
+  });
+
+  document.getElementById('home-add-word-btn')?.addEventListener('click', openCustomCardModal);
+  document.getElementById('open-add-card-btn')?.addEventListener('click', openCustomCardModal);
+  document.getElementById('empty-add-word-btn')?.addEventListener('click', openCustomCardModal);
+
+  // Flashcards
+  document.getElementById('deck-select')?.addEventListener('change', (e) => {
+    resetFlashcardQueue(e.target.value);
+    render();
+  });
+
+  document.getElementById('reset-all-deck-btn')?.addEventListener('click', () => {
+    resetFlashcardQueue('all');
+    render();
+  });
+
+  document.querySelectorAll('[data-fc-dir]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.updateSettings({ flashcardDirection: btn.dataset.fcDir });
+      ui.cardFlipped = false;
+      ui.typingResult = null;
+      render();
+    });
+  });
+
+  document.getElementById('toggle-fc-typing-btn')?.addEventListener('click', () => {
+    ui.typingMode = !ui.typingMode;
+    ui.typingResult = null;
+    render();
+    document.getElementById('fc-typing-input')?.focus();
+  });
+
+  document.getElementById('flip-card-btn')?.addEventListener('click', () => {
+    ui.cardFlipped = true;
+    render();
+  });
+
+  document.getElementById('fc-typing-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const card = ui.sessionQueue[ui.cardIndex];
+    const input = document.getElementById('fc-typing-input');
+    if (!card || !input) return;
+    const typed = input.value.trim();
+    const ok = normalizeKyrgyzAnswer(typed) === normalizeKyrgyzAnswer(card.kyrgyz);
+    ui.typingResult = { ok, expected: card.kyrgyz, typed };
+    ui.cardFlipped = true;
+    render();
+  });
+
+  document.querySelectorAll('[data-srs-rate]').forEach((btn) => {
+    btn.addEventListener('click', () => rateCurrentCard(btn.dataset.srsRate));
+  });
+
+  document.getElementById('delete-custom-card-btn')?.addEventListener('click', (e) => {
+    store.deleteCustomCard(e.currentTarget.dataset.id);
+    resetFlashcardQueue(ui.selectedDeck);
+    showToast('Өчүрүлдү');
+    render();
+  });
+
+  // Grammar
+  document.querySelectorAll('[data-grammar-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.grammarFilter = btn.dataset.grammarFilter;
+      buildGrammarOrder(ui.grammarFilter);
+      render();
+    });
+  });
+
+  document.getElementById('toggle-cheatsheet-btn')?.addEventListener('click', () => {
+    ui.showCheatsheet = !ui.showCheatsheet;
+    render();
+  });
+
+  document.getElementById('toggle-grammar-type-btn')?.addEventListener('click', () => {
+    ui.grammarTypeMode = !ui.grammarTypeMode;
+    ui.grammarSelected = null;
+    ui.grammarTypedResult = null;
+    render();
+  });
+
+  document.querySelectorAll('[data-grammar-opt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const drill = ui.grammarOrder[ui.grammarIndex % ui.grammarOrder.length];
+      const choice = btn.dataset.grammarOpt;
+      ui.grammarSelected = choice;
+      store.recordGrammarAnswer(drill.category, choice === drill.answer);
+      render();
+    });
+  });
+
+  document.getElementById('grammar-type-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const drill = ui.grammarOrder[ui.grammarIndex % ui.grammarOrder.length];
+    const input = document.getElementById('grammar-type-input');
+    if (!input) return;
+    const typed = input.value.trim();
+    const ok = normalizeKyrgyzAnswer(typed) === normalizeKyrgyzAnswer(drill.answer);
+    ui.grammarTypedResult = { ok, typed };
+    store.recordGrammarAnswer(drill.category, ok);
+    render();
+  });
+
+  document.getElementById('next-grammar-btn')?.addEventListener('click', () => {
+    ui.grammarIndex = (ui.grammarIndex + 1) % ui.grammarOrder.length;
+    ui.grammarSelected = null;
+    ui.grammarTypedResult = null;
+    render();
+  });
+
+  // Reading
+  document.querySelectorAll('[data-reading-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.readingId = btn.dataset.readingId;
+      ui.selectedGlossKey = null;
+      ui.clozeMode = false;
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-cloze-set]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.clozeMode = btn.dataset.clozeSet === 'true';
+      ui.selectedGlossKey = null;
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-gloss-key]').forEach((el) => {
+    el.addEventListener('click', () => {
+      ui.selectedGlossKey = el.dataset.glossKey;
+      render();
+    });
+  });
+
+  document.getElementById('save-gloss-to-deck-btn')?.addEventListener('click', () => {
+    const reading = READINGS.find((r) => r.id === ui.readingId);
+    const g = reading?.glossary[ui.selectedGlossKey];
+    if (!g) return;
+    store.addCustomCard({
+      kyrgyz: g.base,
+      meaning: g.meaning,
+      meaningRu: g.meaningRu,
+      example: `«${reading.title}»: ${ui.selectedGlossKey}`,
+      note: 'Окуу бөлүмүнөн кошулду',
+    });
+    showToast(`«${g.base}» сөздүккө кошулду`);
+    updateTopbar();
+  });
+
+  document.getElementById('check-cloze-btn')?.addEventListener('click', () => {
+    const inputs = document.querySelectorAll('.cloze-input');
+    let allOk = true;
+    inputs.forEach((inp) => {
+      const expected = inp.dataset.clozeExpected;
+      const ok = normalizeKyrgyzAnswer(inp.value) === normalizeKyrgyzAnswer(expected);
+      inp.classList.toggle('ok', ok);
+      inp.classList.toggle('bad', !ok);
+      if (!ok) allOk = false;
+    });
+    if (allOk && inputs.length > 0) {
+      store.markReadingComplete(ui.readingId);
+      showToast('Бардык боштуктар туура');
+      updateTopbar();
+    } else {
+      showToast('Белгиленген сөздөрдү текшериңиз');
+    }
+  });
+
+  document.getElementById('reveal-cloze-btn')?.addEventListener('click', () => {
+    document.querySelectorAll('.cloze-input').forEach((inp) => {
+      inp.value = inp.dataset.clozeExpected;
+      inp.classList.remove('bad');
+      inp.classList.add('ok');
+    });
+  });
+
+  document.querySelectorAll('[data-read-q]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const qKey = btn.dataset.readQ;
+      const opt = btn.dataset.readOpt;
+      const ans = btn.dataset.readAns;
+      ui.readingAnswers[qKey] = opt;
+      if (opt === ans) {
+        store.markReadingComplete(ui.readingId);
+      }
+      render();
+    });
+  });
+
+  // Journal
+  document.getElementById('next-prompt-btn')?.addEventListener('click', () => {
+    ui.promptIndex = (ui.promptIndex + 1) % JOURNAL_PROMPTS.length;
+    render();
+  });
+
+  document.querySelectorAll('[data-insert-word]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ta = document.getElementById('journal-textarea');
+      if (!ta) return;
+      const prefix = ta.value && !ta.value.endsWith(' ') ? ' ' : '';
+      insertAtCursor(ta, `${prefix}${btn.dataset.insertWord} `);
+    });
+  });
+
+  document.getElementById('auto-translit-toggle')?.addEventListener('change', (e) => {
+    store.updateSettings({ autoTranslit: e.target.checked });
+    showToast(e.target.checked ? 'Латын → Кириллица күйгүзүлдү' : 'Авто которуу өчүрүлдү');
+  });
+
+  document.getElementById('toggle-kb-btn')?.addEventListener('click', () => {
+    ui.showKeyboard = !ui.showKeyboard;
+    render();
+  });
+
+  document.querySelectorAll('[data-kb-char]').forEach((keyBtn) => {
+    keyBtn.addEventListener('click', () => {
+      const ta = document.getElementById('journal-textarea');
+      insertAtCursor(ta, keyBtn.dataset.kbChar);
+    });
+  });
+
+  document.getElementById('save-journal-btn')?.addEventListener('click', () => {
+    const text = ui.journalDraft.trim();
+    if (!text) {
+      showToast('Адегенде текст жазыңыз');
+      return;
+    }
+    const prompt = JOURNAL_PROMPTS[ui.promptIndex % JOURNAL_PROMPTS.length];
+    store.addJournalEntry({
+      promptId: prompt.id,
+      promptText: prompt.kyrgyz,
+      content: text,
+    });
+    ui.journalDraft = '';
+    showToast('Сакталды');
+    render();
+  });
+
+  document.querySelectorAll('[data-delete-entry]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.deleteJournalEntry(btn.dataset.deleteEntry);
+      showToast('Өчүрүлдү');
+      render();
+    });
+  });
+
+  document.getElementById('start-rec-btn')?.addEventListener('click', startVoiceRecording);
+  document.getElementById('stop-rec-btn')?.addEventListener('click', stopVoiceRecording);
+}
+
+function rateCurrentCard(rating) {
+  const card = ui.sessionQueue[ui.cardIndex];
+  if (!card) return;
+  store.reviewCard(card.id, rating);
+
+  if (rating === 'again') {
+    ui.sessionQueue.push(card);
+  }
+  ui.cardIndex += 1;
+  ui.cardFlipped = false;
+  ui.typingResult = null;
+  if (ui.cardIndex >= ui.sessionQueue.length) {
+    ui.sessionQueue = [];
+    ui.cardIndex = 0;
+  }
+  render();
+}
+
+async function startVoiceRecording() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast('Микрофон колдолбойт');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    ui.recordingChunks = [];
+    const recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) ui.recordingChunks.push(e.data);
+    };
+    recorder.onstop = () => {
+      const blob = new Blob(ui.recordingChunks, { type: 'audio/webm' });
+      if (ui.recordedAudioUrl) URL.revokeObjectURL(ui.recordedAudioUrl);
+      ui.recordedAudioUrl = URL.createObjectURL(blob);
+      stream.getTracks().forEach((t) => t.stop());
+      ui.isRecording = false;
+      store.recordActivity(10);
+      showToast('Үн жазылды');
+      render();
+    };
+    recorder.start();
+    ui.recorder = recorder;
+    ui.isRecording = true;
+    render();
+  } catch {
+    showToast('Микрофонго уруксат берилген жок');
+  }
+}
+
+function stopVoiceRecording() {
+  if (ui.recorder && ui.isRecording) {
+    ui.recorder.stop();
+  }
+}
+
+function openCustomCardModal() {
+  const modal = document.getElementById('custom-card-modal');
+  modal.hidden = false;
+  modal.querySelector('input[name="kyrgyz"]')?.focus();
+}
+
+function closeCustomCardModal() {
+  const modal = document.getElementById('custom-card-modal');
+  modal.hidden = true;
+  document.getElementById('custom-card-form')?.reset();
+}
+
+function setupGlobalEvents() {
+  document.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.view = btn.dataset.view;
+      if (ui.view === 'flashcards') resetFlashcardQueue(ui.selectedDeck);
+      render();
+    });
+  });
+
+  document.querySelectorAll('.ref-lang-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.updateSettings({ refLang: btn.dataset.refLang });
+      render();
+    });
+  });
+
+  document.querySelectorAll('.letter-btn').forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', async (e) => {
+      const ch = e.shiftKey ? btn.dataset.upper : btn.dataset.char;
+      if (ui.lastFocusedInput && document.body.contains(ui.lastFocusedInput)) {
+        insertAtCursor(ui.lastFocusedInput, ch);
+      } else {
+        try {
+          await navigator.clipboard.writeText(ch);
+          showToast(`«${ch}» көчүрүлдү`);
+        } catch {
+          showToast(`«${ch}»`);
+        }
+      }
+    });
+  });
+
+  bindKyrgyzInputListeners(document.getElementById('custom-card-modal'));
+  document.getElementById('close-modal-btn')?.addEventListener('click', closeCustomCardModal);
+  document.getElementById('cancel-modal-btn')?.addEventListener('click', closeCustomCardModal);
+  document.getElementById('custom-card-modal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'custom-card-modal') closeCustomCardModal();
+  });
+
+  document.getElementById('custom-card-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const kyrgyz = String(fd.get('kyrgyz') || '').trim();
+    const meaning = String(fd.get('meaning') || '').trim();
+    if (!kyrgyz || !meaning) return;
+    store.addCustomCard({
+      kyrgyz,
+      meaning,
+      example: String(fd.get('example') || ''),
+      note: String(fd.get('note') || ''),
+    });
+    closeCustomCardModal();
+    showToast(`«${kyrgyz}» кошулду`);
+    if (ui.view === 'flashcards') resetFlashcardQueue(ui.selectedDeck);
+    render();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+    if (e.key === 'Escape') {
+      closeCustomCardModal();
+      return;
+    }
+
+    if (isTyping) return;
+
+    if (ui.view === 'flashcards' && ui.sessionQueue[ui.cardIndex]) {
+      if (e.code === 'Space' && !ui.cardFlipped) {
+        e.preventDefault();
+        ui.cardFlipped = true;
+        render();
+      } else if (ui.cardFlipped) {
+        if (e.key === '1') rateCurrentCard('again');
+        else if (e.key === '2') rateCurrentCard('hard');
+        else if (e.key === '3') rateCurrentCard('good');
+        else if (e.key === '4') rateCurrentCard('easy');
+      }
+    }
+  });
+}
+
+async function init() {
+  setupGlobalEvents();
+  await store.init();
+  store.subscribe(() => updateTopbar());
+  buildGrammarOrder('all');
+  resetFlashcardQueue('due');
+  render();
+}
+
+init();

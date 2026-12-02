@@ -1,0 +1,10 @@
+{
+  "name": "til-bulak",
+  "version": "1.0.0",
+  "description": "Тил Булак — Local Kyrgyz language practice web app for native and heritage speakers",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
