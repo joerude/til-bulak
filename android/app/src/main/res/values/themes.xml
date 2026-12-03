@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.TilBulak" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper_bg</item>
+        <item name="android:statusBarColor">@color/paper_bg</item>
+        <item name="android:navigationBarColor">@color/paper_bg</item>
+        <item name="colorPrimary">@color/crimson</item>
+        <item name="colorPrimaryDark">@color/crimson</item>
+        <item name="colorAccent">@color/crimson</item>
+    </style>
+    <color name="paper_bg">#F7F4EE</color>
+    <color name="crimson">#8C2318</color>
+</resources>

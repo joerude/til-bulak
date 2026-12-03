@@ -12,7 +12,23 @@ Zero external dependencies. Runs locally on Node.js and stores all progress, spa
 - **Окуу (Reading & Cloze):** 7 authentic Kyrgyz passages (*Жайлоодогу таң*, *Эне тил — улуттун жүрөгү*, *Бишкектин алтын күзү*, *Комуз күүсүнүн сыры*, *Ысык-Көлдүн кечи*, *Айылдагы ашар*, *Айтматовдун дүйнөсү*) with clickable RU/EN glosses (save any word straight to your deck), comprehension questions, and a fill-in-the-blank (Cloze) toggle.
 - **Жазуу (Writing & Voice Practice):** 12 daily prompts with clickable vocabulary hints, `RU | RU·EN | EN` reference toggle, quick `ө / ү / ң` buttons, `o' → ө`, `u' → ү`, `n' → ң` shortcuts, optional Latin → Cyrillic auto-transliteration, an on-screen Kyrgyz Cyrillic keyboard, and local browser voice recording playback.
 
-## Run Locally
+## Android App (APK)
+
+Download the latest signed, offline Android APK directly from **[GitHub Releases](https://github.com/joerude/til-bulak/releases/latest)** (`til-bulak.apk`):
+
+- Works **100% offline** (bundles all 122 flashcards, 30 grammar drills, 7 readings, and 12 writing prompts inside the APK).
+- Saves all spaced-repetition progress, custom words, and journal entries locally on your device.
+- Supports Android Back navigation, system status bar styling, and native microphone permission for voice practice.
+
+To build the APK locally (requires JDK 17 and Android SDK 34):
+
+```bash
+cd android
+gradle assembleDebug
+# Output: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Run Locally (Desktop / Web)
 
 Requires Node.js 18+.
 

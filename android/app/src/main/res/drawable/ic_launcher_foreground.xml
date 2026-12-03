@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized Tündük emblem centered in the 72dp adaptive icon safe zone -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F7F4EE"
+        android:strokeWidth="3.2"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F7F4EE"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M37,43 C46,49 62,49 71,43" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F7F4EE"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M34,54 C46,58 62,58 74,54" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F7F4EE"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M37,65 C46,59 62,59 71,65" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F7F4EE"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M43,37 C49,46 49,62 43,71" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F7F4EE"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M54,34 C58,46 58,62 54,74" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F7F4EE"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M65,37 C59,46 59,62 65,71" />
+</vector>

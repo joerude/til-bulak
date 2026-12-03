@@ -60,18 +60,21 @@ class Store {
   }
 
   async init() {
-    try {
-      const res = await fetch('/api/state', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        this.state = { ...structuredClone(DEFAULT_STATE), ...data };
-        this.serverConnected = true;
-        localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
-        this.emit();
-        return;
+    const isAndroidWebView = window.location.hostname === 'appassets.androidplatform.net';
+    if (!isAndroidWebView) {
+      try {
+        const res = await fetch('/api/state', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          this.state = { ...structuredClone(DEFAULT_STATE), ...data };
+          this.serverConnected = true;
+          localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
+          this.emit();
+          return;
+        }
+      } catch {
+        // fallback to localStorage
       }
-    } catch {
-      // fallback to localStorage
     }
     const cached = localStorage.getItem(LOCAL_KEY);
     if (cached) {

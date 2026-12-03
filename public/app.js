@@ -5,8 +5,8 @@ import {
   GRAMMAR_DRILLS,
   READINGS,
   JOURNAL_PROMPTS,
-} from '/data/kyrgyz-content.js';
-import { store } from '/js/store.js';
+} from './data/kyrgyz-content.js';
+import { store } from './js/store.js';
 import {
   KYRGYZ_KB_ROWS,
   SPECIAL_KYRGYZ_LETTERS,
@@ -14,7 +14,7 @@ import {
   transliterateToKyrgyz,
   insertAtCursor,
   normalizeKyrgyzAnswer,
-} from '/js/kyrgyz-input.js';
+} from './js/kyrgyz-input.js';
 
 const KYRGYZ_MONTHS = [
   'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
@@ -1314,5 +1314,21 @@ async function init() {
   resetFlashcardQueue('due');
   render();
 }
+
+// Native Android Back button bridge
+window.__tilBulakHandleBack = () => {
+  const modal = document.getElementById('custom-card-modal');
+  if (modal && !modal.hidden) {
+    closeCustomCardModal();
+    return true;
+  }
+  if (ui.view !== 'home') {
+    ui.view = 'home';
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    return true;
+  }
+  return false;
+};
 
 init();
