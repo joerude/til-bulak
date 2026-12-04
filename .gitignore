@@ -1,5 +1,6 @@
 # Local user progress & state
 /data/
+.hallmark/
 
 # Android build outputs & copied web assets
 android/.gradle/
@@ -8,6 +9,7 @@ android/app/build/
 android/local.properties
 android/app/src/main/assets/www/
 *.apk
+*.mp4
 
 # OS & editor files
 .DS_Store

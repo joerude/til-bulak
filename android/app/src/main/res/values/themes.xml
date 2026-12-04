@@ -8,6 +8,6 @@
         <item name="colorPrimaryDark">@color/crimson</item>
         <item name="colorAccent">@color/crimson</item>
     </style>
-    <color name="paper_bg">#F7F4EE</color>
-    <color name="crimson">#8C2318</color>
+    <color name="paper_bg">#EFE9DC</color>
+    <color name="crimson">#2F47B8</color>
 </resources>

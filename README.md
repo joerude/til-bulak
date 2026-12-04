@@ -1,6 +1,6 @@
 # Тил Булак (Til Bulak)
 
-A quiet, offline-first local web app for practicing Kyrgyz — built for native and heritage speakers, with both **Russian (RU)** and **English (EN)** references.
+A quiet, offline-first local web and Android app for practicing Kyrgyz — built for native and heritage speakers, with both **Russian (RU)** and **English (EN)** references, styled with the **Hallmark Vellum** editorial design system (warm parchment paper, umber ink, printer's rules, and ultramarine accent).
 
 Zero external dependencies. Runs locally on Node.js and stores all progress, spaced-repetition intervals, custom vocabulary, and journal entries in a local JSON file (`data/user-state.json`).
 
@@ -53,14 +53,21 @@ til-bulak/
 ├── server.js                    # Zero-dependency Node HTTP server & JSON state persistence
 ├── public/
 │   ├── index.html               # Editorial shell & top navigation
-│   ├── styles.css               # Print-inspired design system
+│   ├── tokens.css               # Hallmark Vellum OKLCH color, type & spacing tokens
+│   ├── base.css                 # Hallmark Floor accessibility & typography defaults
+│   ├── styles.css               # Vellum print-inspired editorial stylesheet
 │   ├── app.js                   # Views, SRS flow, grammar drills, reading & writing tools
 │   ├── data/
 │   │   ├── kyrgyz-content.js    # Core dataset (decks, flashcards, grammar, readings, prompts)
-│   │   └── kyrgyz-extra.js      # Extended collections, drills, passages & prompts
+│   │   ├── kyrgyz-extra.js      # Extended collections, drills, passages & prompts
+│   │   ├── kyrgyz-rich.js       # Enriched collections, idioms, proverbs & drills
+│   │   ├── kyrgyz-vault-cards.js    # Expanded vocabulary & loanword replacement vault
+│   │   └── kyrgyz-vault-practice.js # Extended grammar drills, readings & writing prompts
 │   └── js/
 │       ├── store.js             # Local API + localStorage sync & SM-2 scheduler
+│       ├── kyrgyz-grammar.js    # Live 6-case + plural + possessive declension engine
 │       └── kyrgyz-input.js      # Kyrgyz keyboard layout & Latin-to-Cyrillic helpers
+├── android/                     # Offline Android APK wrapper (WebViewAssetLoader + Vellum theme)
 └── data/                        # Created automatically at runtime (gitignored)
 ```
 

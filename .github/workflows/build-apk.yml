@@ -46,10 +46,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.2.0 >/dev/null 2>&1; then
-            gh release upload v1.2.0 til-bulak.apk --clobber
+          if gh release view v1.3.0 >/dev/null 2>&1; then
+            gh release upload v1.3.0 til-bulak.apk --clobber
           else
-            gh release create v1.2.0 til-bulak.apk \
-              --title "Тил Булак v1.2.0 (Android APK)" \
-              --notes "Offline Android APK for Тил Булак — 332 flashcards across 14 collections, 87 Калка → Таза сөз loanword replacements, pocket RU/EN/KY dictionary search, 70 grammar drills + interactive 6-case noun declension lab, 15 readings, and 30 writing/voice prompts."
+            gh release create v1.3.0 til-bulak.apk \
+              --title "Тил Булак v1.3.0 (Hallmark Vellum · Android APK)" \
+              --notes "Offline Android APK for Тил Булак redesigned with Hallmark Vellum (parchment ground, umber ink, subtle fibre wash, double printer's rules, ultramarine pigment, 0 FAIL / 0 REFLEX / 0 WARN on sloplint) — 332 flashcards, 87 loanword replacements, 70 grammar drills + Declension Lab, 15 readings, 30 writing/voice prompts."
           fi

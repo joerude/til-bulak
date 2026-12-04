@@ -157,7 +157,7 @@ function refHtml(ru, en, { inline = false } = {}) {
   if (lang === 'en') return escapeHtml(hasEn ? en : ru);
   if (hasRu && hasEn && ru.trim() !== en.trim()) {
     return inline
-      ? `${escapeHtml(ru)} <span style="color:var(--ink-muted);">· ${escapeHtml(en)}</span>`
+      ? `${escapeHtml(ru)} <span style="color:var(--color-muted);">· ${escapeHtml(en)}</span>`
       : `${escapeHtml(ru)}<span class="ref-secondary">${escapeHtml(en)}</span>`;
   }
   return escapeHtml(hasRu ? ru : en);
@@ -254,7 +254,7 @@ function renderHome() {
       <h1 class="today-greeting">${getTimeGreeting()}</h1>
     </section>
 
-    <article class="featured-entry">
+    <article class="featured-entry fibre">
       <div class="kicker">Күндүн сөзү</div>
       <div class="featured-word">${escapeHtml(wotd.kyrgyz)}</div>
       <div class="featured-meaning">${refHtml(wotd.meaningRu, wotd.meaning)}</div>
@@ -353,7 +353,7 @@ function renderDictionaryRows(query) {
     : all;
 
   if (filtered.length === 0) {
-    return `<p style="color:var(--ink-muted); padding:20px 0;">«${escapeHtml(query)}» боюнча сөз табылган жок.</p>`;
+    return `<p style="color:var(--color-muted); padding:20px 0;">«${escapeHtml(query)}» боюнча сөз табылган жок.</p>`;
   }
 
   return filtered
@@ -374,9 +374,9 @@ function renderDictionaryRows(query) {
             isExpanded
               ? `
                 <div class="dict-expand">
-                  ${c.example ? `<div style="font-family:var(--font-serif); font-size:1rem;">${escapeHtml(c.example)}</div>` : ''}
-                  ${c.exampleRu || c.exampleEn ? `<div style="color:var(--ink-muted); font-size:0.84rem; margin-top:3px;">${refHtml(c.exampleRu, c.exampleEn)}</div>` : ''}
-                  ${c.noteRu || c.note ? `<div style="color:var(--ink-soft); font-size:0.82rem; margin-top:6px;">${refHtml(c.noteRu, c.note)}</div>` : ''}
+                  ${c.example ? `<div style="font-family:var(--font-display); font-size:1rem;">${escapeHtml(c.example)}</div>` : ''}
+                  ${c.exampleRu || c.exampleEn ? `<div style="color:var(--color-muted); font-size:0.84rem; margin-top:3px;">${refHtml(c.exampleRu, c.exampleEn)}</div>` : ''}
+                  ${c.noteRu || c.note ? `<div style="color:var(--color-ink-2); font-size:0.82rem; margin-top:6px;">${refHtml(c.noteRu, c.note)}</div>` : ''}
                 </div>
               `
               : ''
@@ -404,7 +404,7 @@ function renderPureKyrgyzDrill() {
 
       <div style="text-align:center; padding:24px 0 8px;">
         <div class="kicker">Орусча сөз (калка)</div>
-        <h2 class="card-term" style="margin-top:8px; color:var(--crimson);">${escapeHtml(card.loanword)}</h2>
+        <h2 class="card-term" style="margin-top:8px; color:var(--color-accent);">${escapeHtml(card.loanword)}</h2>
         <div class="card-prompt-hint">${refHtml(card.meaningRu, card.meaning)}</div>
       </div>
 
@@ -428,7 +428,7 @@ function renderPureKyrgyzDrill() {
               <div style="font-weight:600; margin-bottom:4px;">
                 ${isOk ? 'Туура.' : `Таза кыргызчасы: ${escapeHtml(card.kyrgyz)}`}
               </div>
-              <div style="font-family:var(--font-serif); margin-top:4px;">${escapeHtml(card.example)}</div>
+              <div style="font-family:var(--font-display); margin-top:4px;">${escapeHtml(card.example)}</div>
               <div style="font-size:0.84rem; margin-top:3px; opacity:0.85;">${refHtml(card.exampleRu, card.exampleEn)}</div>
             </div>
             <div style="margin-top:18px; display:flex; justify-content:flex-end;">
@@ -640,7 +640,7 @@ function renderFlashcards() {
 function renderDeclinerOutput(rawWord) {
   const res = declineKyrgyzNoun(rawWord);
   if (!res) {
-    return `<p style="color:var(--ink-muted); font-size:0.9rem;">Жогоруга каалаган кыргызча зат атоочту жазыңыз (мисалы: Бишкек, үй, жумуш, китеп).</p>`;
+    return `<p style="color:var(--color-muted); font-size:0.9rem;">Жогоруга каалаган кыргызча зат атоочту жазыңыз (мисалы: Бишкек, үй, жумуш, китеп).</p>`;
   }
 
   const harmText = refText(
@@ -650,9 +650,9 @@ function renderDeclinerOutput(rawWord) {
 
   return `
     <div class="decliner-summary">
-      <span>Көптүк түрү: <strong style="font-family:var(--font-serif);">${escapeHtml(res.plural)}</strong></span>
-      <span>Менин: <strong style="font-family:var(--font-serif);">${escapeHtml(res.poss1sg)}</strong></span>
-      <span style="color:var(--ink-muted);">${escapeHtml(harmText)}</span>
+      <span>Көптүк түрү: <strong style="font-family:var(--font-display);">${escapeHtml(res.plural)}</strong></span>
+      <span>Менин: <strong style="font-family:var(--font-display);">${escapeHtml(res.poss1sg)}</strong></span>
+      <span style="color:var(--color-muted);">${escapeHtml(harmText)}</span>
     </div>
     <table class="ref-table" style="margin-top:0;">
       <thead>
@@ -672,9 +672,9 @@ function renderDeclinerOutput(rawWord) {
               <strong>${escapeHtml(c.ky)}</strong>
               <span class="ref-secondary" style="font-size:0.78rem;">${escapeHtml(refText(c.ru, c.en))}</span>
             </td>
-            <td style="color:var(--ink-muted);">${escapeHtml(c.q)}</td>
+            <td style="color:var(--color-muted);">${escapeHtml(c.q)}</td>
             <td><code>${escapeHtml(c.suffix)}</code></td>
-            <td style="font-family:var(--font-serif); font-size:1.1rem; color:var(--crimson);">${escapeHtml(c.form)}</td>
+            <td style="font-family:var(--font-display); font-size:1.1rem; color:var(--color-accent);">${escapeHtml(c.form)}</td>
           </tr>
         `
           )
@@ -716,7 +716,7 @@ function renderGrammar() {
           <input type="text" id="decliner-input" class="search-input" data-ky-input="true" value="${escapeHtml(ui.declinerWord)}" placeholder="Зат атооч жазыңыз… (o'→ө, u'→ү, n'→ң)" autocomplete="off" />
         </div>
         <div class="decliner-samples">
-          <span style="color:var(--ink-muted);">Мисалдар:</span>
+          <span style="color:var(--color-muted);">Мисалдар:</span>
           ${samplesHtml}
         </div>
         <div id="decliner-output">${renderDeclinerOutput(ui.declinerWord)}</div>
@@ -772,7 +772,7 @@ function renderGrammar() {
     ? `
       <section class="ref-panel">
         <div class="kicker">Шпаргалка · Үндөштүк жана 6 жөндөмө</div>
-        <p style="font-size:0.88rem; color:var(--ink-soft); margin:8px 0 0;">
+        <p style="font-size:0.88rem; color:var(--color-ink-2); margin:8px 0 0;">
           Жоон үндүүлөр (<em>а, ы, о, у</em>) жоон мүчө, ичке үндүүлөр (<em>э/е, и, ө, ү</em>) ичке мүчө кабыл алат.
           <em>«у»</em> дан кийин Барыш/Жатыш/Чыгыш мүчөлөрү <em>«а»</em> менен (<em>жумушта, сууга</em>), ал эми <em>«ү»</em> дөн кийин <em>«ө»</em> менен (<em>үйдө, күнгө</em>) келет.
         </p>
@@ -817,7 +817,7 @@ function renderGrammar() {
       </div>
 
       <div style="display:flex; gap:12px; align-items:center;">
-        ${stats.attempted ? `<span style="font-size:0.84rem; color:var(--ink-muted);">${stats.correct}/${stats.attempted} туура</span>` : ''}
+        ${stats.attempted ? `<span style="font-size:0.84rem; color:var(--color-muted);">${stats.correct}/${stats.attempted} туура</span>` : ''}
         <button type="button" class="btn ${ui.grammarTypeMode ? 'btn-ink' : 'btn-outline'} btn-sm" id="toggle-grammar-type-btn">
           Кол менен жазуу
         </button>
@@ -903,8 +903,8 @@ function renderReading() {
     ? `
       <div class="gloss-bar">
         <div>
-          <strong style="font-family:var(--font-serif); font-size:1.08rem; color:var(--crimson);">${escapeHtml(ui.selectedGlossKey)}</strong>
-          <span style="font-size:0.84rem; color:var(--ink-muted); margin-left:8px;">уңгу: ${escapeHtml(glossEntry.base)}</span>
+          <strong style="font-family:var(--font-display); font-size:1.08rem; color:var(--color-accent);">${escapeHtml(ui.selectedGlossKey)}</strong>
+          <span style="font-size:0.84rem; color:var(--color-muted); margin-left:8px;">уңгу: ${escapeHtml(glossEntry.base)}</span>
           <div style="font-size:0.92rem; margin-top:4px;">${refHtml(glossEntry.meaningRu, glossEntry.meaning)}</div>
         </div>
         <button type="button" class="btn btn-outline btn-sm" id="save-gloss-to-deck-btn">+ Сөздүккө кошуу</button>
@@ -931,7 +931,7 @@ function renderReading() {
                   if (opt === q.answer) cls = 'ok';
                   else if (opt === chosen) cls = 'err';
                 }
-                return `<button type="button" class="choice-btn ${cls}" style="padding:10px 14px; font-size:0.96rem; font-family:var(--font-sans);" data-read-q="${key}" data-read-opt="${escapeHtml(opt)}" data-read-ans="${escapeHtml(q.answer)}">${escapeHtml(opt)}</button>`;
+                return `<button type="button" class="choice-btn ${cls}" style="padding:10px 14px; font-size:0.96rem; font-family:var(--font-body);" data-read-q="${key}" data-read-opt="${escapeHtml(opt)}" data-read-ans="${escapeHtml(q.answer)}">${escapeHtml(opt)}</button>`;
               })
               .join('')}
           </div>
@@ -974,7 +974,7 @@ function renderReading() {
               <button type="button" class="btn btn-outline btn-sm" id="reveal-cloze-btn">Жоопторду көрүү</button>
             </div>
           `
-          : `<p style="font-size:0.82rem; color:var(--ink-muted); margin-top:24px;">Асты чийилген сөздү басып түшүндүрмөсүн көрсөңүз болот.</p>`
+          : `<p style="font-size:0.82rem; color:var(--color-muted); margin-top:24px;">Асты чийилген сөздү басып түшүндүрмөсүн көрсөңүз болот.</p>`
       }
 
       <div class="endnotes">
@@ -1029,7 +1029,7 @@ function renderJournal() {
       `
         )
         .join('')
-    : `<p style="color:var(--ink-muted); font-size:0.92rem;">Азырынча сакталган жазмалар жок.</p>`;
+    : `<p style="color:var(--color-muted); font-size:0.92rem;">Азырынча сакталган жазмалар жок.</p>`;
 
   return `
     <div class="page-head">
@@ -1046,7 +1046,7 @@ function renderJournal() {
         <p class="prompt-ky">${escapeHtml(prompt.kyrgyz)}</p>
         <p class="prompt-en">${refHtml(prompt.russian, prompt.english)}</p>
         <div class="word-hints">
-          <span style="color:var(--ink-muted);">Сөздөр:</span>
+          <span style="color:var(--color-muted);">Сөздөр:</span>
           ${hintsHtml}
         </div>
       </div>
@@ -1065,7 +1065,7 @@ function renderJournal() {
         </div>
 
         <div style="display:flex; align-items:center; gap:14px;">
-          <span id="journal-word-count" style="font-size:0.84rem; color:var(--ink-muted);">${wordCount} сөз</span>
+          <span id="journal-word-count" style="font-size:0.84rem; color:var(--color-muted);">${wordCount} сөз</span>
           <button type="button" class="btn btn-ink btn-sm" id="save-journal-btn">Сактоо</button>
         </div>
       </div>
@@ -1076,7 +1076,7 @@ function renderJournal() {
         <div>
           ${
             ui.isRecording
-              ? `<span style="color:var(--crimson); font-weight:500;"><span class="rec-dot"></span>Үн жазылууда…</span>`
+              ? `<span style="color:var(--color-error); font-weight:600;">Үн жазылууда…</span>`
               : `<span>Үн машыгуусу — темага кыргызча сүйлөп, кайра угуп көрүңүз.</span>`
           }
         </div>

@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#F7F4EE" />
-  <title>Тил Булак</title>
+  <meta name="theme-color" content="#EFE9DC" />
+  <meta name="description" content="Тил Булак: офлайн-студия практики кыргызского языка с 332 карточками, тренажёром заимствований, склонятором 6 падежей, 15 текстами и дневником." />
+  <title>Тил Булак: Кыргыз тили</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -26,8 +27,8 @@
       <nav class="topnav" aria-label="Бөлүмдөр">
         <button type="button" class="nav-tab active" data-view="home">Бүгүн</button>
         <button type="button" class="nav-tab" data-view="flashcards">
-          Сөздүк
-          <span class="nav-count" id="nav-due-count"></span>
+          <span>Сөздүк</span>
+          <span class="nav-count num" id="nav-due-count"></span>
         </button>
         <button type="button" class="nav-tab" data-view="grammar">Жөндөмө</button>
         <button type="button" class="nav-tab" data-view="reading">Окуу</button>
@@ -37,7 +38,7 @@
       <div class="topbar-tools">
         <div class="ref-lang-switch" role="group" aria-label="Түшүндүрмө тили" title="Түшүндүрмө тили (RU / EN)">
           <button type="button" class="ref-lang-btn" data-ref-lang="ru">RU</button>
-          <button type="button" class="ref-lang-btn active" data-ref-lang="both">RU·EN</button>
+          <button type="button" class="ref-lang-btn active" data-ref-lang="both">RU+EN</button>
           <button type="button" class="ref-lang-btn" data-ref-lang="en">EN</button>
         </div>
         <div class="topbar-letters" title="Кыргыз тамгаларын кошуу же көчүрүү (Shift — баш тамга)">
@@ -50,7 +51,7 @@
   </header>
 
   <main class="page-main">
-    <div id="view-container" class="container"></div>
+    <div id="view-container" class="app-container"></div>
   </main>
 
   <!-- Add Custom Word Modal -->
