@@ -10,6 +10,11 @@ android/local.properties
 android/app/src/main/assets/www/
 *.apk
 *.mp4
+.keystore/
+*.jks
+*.keystore
+*.p12
+keystore.properties
 
 # OS & editor files
 .DS_Store

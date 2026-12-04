@@ -27,14 +27,30 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Build Android APK
-        working-directory: android
-        run: gradle assembleDebug --no-daemon
-
-      - name: Prepare APK artifact
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk til-bulak.apk
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is not set" >&2
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/til-bulak-release.p12"
+
+      - name: Build signed release Android APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/til-bulak-release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Verify APK signature and prepare artifact
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk til-bulak.apk
           ls -lh til-bulak.apk
+          keytool -printcert -jarfile til-bulak.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -46,10 +62,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.3.0 >/dev/null 2>&1; then
-            gh release upload v1.3.0 til-bulak.apk --clobber
+          VERSION=$(grep -oE 'versionName[[:space:]]+"[^"]+"' android/app/build.gradle | head -1 | cut -d'"' -f2)
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" til-bulak.apk --clobber
           else
-            gh release create v1.3.0 til-bulak.apk \
-              --title "Тил Булак v1.3.0 (Hallmark Vellum · Android APK)" \
-              --notes "Offline Android APK for Тил Булак redesigned with Hallmark Vellum (parchment ground, umber ink, subtle fibre wash, double printer's rules, ultramarine pigment, 0 FAIL / 0 REFLEX / 0 WARN on sloplint) — 332 flashcards, 87 loanword replacements, 70 grammar drills + Declension Lab, 15 readings, 30 writing/voice prompts."
+            gh release create "$TAG" til-bulak.apk \
+              --title "Тил Булак ${TAG} (Hallmark Vellum · Signed Release APK)" \
+              --notes "Offline signed release Android APK for Тил Булак (Hallmark Vellum design system — 332 flashcards, 87 loanword replacements, 70 grammar drills + Declension Lab, 15 readings, 30 writing/voice prompts). Signed with a persistent release key so future versions upgrade cleanly in-place without package conflicts."
           fi
