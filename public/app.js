@@ -194,11 +194,11 @@ function preparePureQuizOptions() {
 function buildGrammarOrder(filter = ui.grammarFilter) {
   let drills = [...GRAMMAR_DRILLS];
   if (filter === 'cases') {
-    drills = drills.filter((d) => !['Этиш', 'Таандык', 'Жандооч'].includes(d.category));
+    drills = drills.filter((d) => !['Этиш', 'Таандык', 'Жандооч', 'Байламта'].includes(d.category));
   } else if (filter === 'verbs') {
     drills = drills.filter((d) => ['Этиш', 'Таандык'].includes(d.category));
   } else if (filter === 'postpositions') {
-    drills = drills.filter((d) => d.category === 'Жандооч');
+    drills = drills.filter((d) => ['Жандооч', 'Байламта'].includes(d.category));
   }
   ui.grammarOrder = drills;
   ui.grammarIndex = 0;
@@ -813,7 +813,7 @@ function renderGrammar() {
         <button type="button" class="${ui.grammarFilter === 'all' ? 'active' : ''}" data-grammar-filter="all">Бардыгы</button>
         <button type="button" class="${ui.grammarFilter === 'cases' ? 'active' : ''}" data-grammar-filter="cases">Жөндөмөлөр</button>
         <button type="button" class="${ui.grammarFilter === 'verbs' ? 'active' : ''}" data-grammar-filter="verbs">Этиш / Таандык</button>
-        <button type="button" class="${ui.grammarFilter === 'postpositions' ? 'active' : ''}" data-grammar-filter="postpositions">Жандооч</button>
+        <button type="button" class="${ui.grammarFilter === 'postpositions' ? 'active' : ''}" data-grammar-filter="postpositions">Жандооч / Байламта</button>
       </div>
 
       <div style="display:flex; gap:12px; align-items:center;">
