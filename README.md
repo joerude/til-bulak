@@ -7,16 +7,16 @@ Zero external dependencies. Runs locally on Node.js and stores all progress, spa
 ## Features
 
 - **Бүгүн (Today):** Word of the Day, Proverb of the Day, focused practice index, and one-click JSON backup/restore.
-- **Сөздүк (332 cards, 14 collections + Pocket Dictionary + 87 Таза сөз replacements):** Curated decks including *Калка → Таза сөз*, *Ашкана жана дасторкон*, *Үй-тиричилик жана шаар*, *Иш, билим жана технология*, *Байламта жана убакыт*, *Эпос жана нарк*, *Таза кыргызча*, *Фразеологизмдер* (36), *Макал-лакаптар* (36), *Тууганчылык жана салт*, *Жаратылыш жана мекен*, *Сүйлөө маданияты* (22), *Сезим жана мүнөз*, and *Этиштер жана аракет*. Includes SM-2 flashcards, live **RU / EN / KY pocket dictionary search**, and a rapid-fire **Таза сөз** loanword replacement quiz (87 pairs).
-- **Жөндөмө (70 drills + Interactive Declension Lab):** Drills covering all 6 Kyrgyz cases, consonant voicing in possessives, postpositions, discourse connectors (*анткени, ошондуктан, тескерисинче, демек, ошентсе да*), comparatives, passive/causative/obligation verbs — plus a live **Жөндөмө курагыч** that declines any Kyrgyz noun across all 6 cases, plural, and possessive forms using real vowel harmony and consonant assimilation.
-- **Окуу (15 authentic readings):** Clickable RU/EN glosses (save straight to your deck), comprehension questions, and interactive fill-in-the-blank (Cloze) mode.
-- **Жазуу (30 prompts):** Daily writing prompts with clickable vocabulary hints, `RU | RU·EN | EN` reference toggle, quick `ө / ү / ң` buttons, `o'/u'/n'` shortcuts, Latin → Cyrillic auto-transliteration, on-screen Kyrgyz keyboard, and voice recording playback.
+- **Сөздүк (408 cards, 17 collections + Pocket Dictionary + 139 Таза сөз replacements):** Curated decks including *Калка → Таза сөз*, *Кыргызча ай аттары* (12 traditional Kyrgyz months), *Жаныбарлар жана балыктар* (fauna, Issyk-Kul fish & animal young), *Чаташтырба! Сөз тактыгы* (confusable minimal pairs & 2019 orthography), *Ашкана жана дасторкон*, *Үй-тиричилик жана шаар*, *Иш, билим жана технология*, *Байламта жана убакыт*, *Эпос жана нарк*, *Таза кыргызча*, *Фразеологизмдер* (36), *Макал-лакаптар* (36), *Тууганчылык жана салт*, *Жаратылыш жана мекен*, *Сүйлөө маданияты* (22), *Сезим жана мүнөз*, and *Этиштер жана аракет*. Includes SM-2 flashcards, live **RU / EN / KY pocket dictionary search**, and a rapid-fire **Таза сөз** loanword replacement quiz (139 pairs).
+- **Жөндөмө (110 drills + Interactive Declension Lab):** Drills covering all 6 Kyrgyz cases, consonant voicing in possessives, postpositions, discourse connectors, comparatives, verbs, plus **Туура жаз** (24 orthography drills verified against the 2019 Kyrgyz Orthographic Dictionary) and **Калькасыз тил** (16 calque-free speech drills inspired by `@tilimpoz`) — plus a live **Жөндөмө курагыч** that declines any Kyrgyz noun across all 6 cases, plural, and possessive forms.
+- **Окуу (18 authentic readings):** Clickable RU/EN glosses (save straight to your deck), comprehension questions, and interactive fill-in-the-blank (Cloze) mode — including readings on the 12 traditional Kyrgyz months, word etymology, and calque-free Kyrgyz speech.
+- **Жазуу (36 prompts):** Daily writing prompts with clickable vocabulary hints, `RU | RU·EN | EN` reference toggle, quick `ө / ү / ң` buttons, `o'/u'/n'` shortcuts, Latin → Cyrillic auto-transliteration, on-screen Kyrgyz keyboard, and voice recording playback.
 
 ## Android App (APK)
 
 Download the latest signed, offline Android APK directly from **[GitHub Releases](https://github.com/joerude/til-bulak/releases/latest)** (`til-bulak.apk`):
 
-- Works **100% offline** (bundles all 332 flashcards, 70 grammar drills, 15 readings, and 30 writing prompts inside the APK).
+- Works **100% offline** (bundles all 408 flashcards, 110 grammar & orthography drills, 18 readings, and 36 writing prompts inside the APK).
 - Saves all spaced-repetition progress, custom words, and journal entries locally on your device.
 - Supports Android Back navigation, system status bar styling, and native microphone permission for voice practice.
 
@@ -62,7 +62,8 @@ til-bulak/
 │   │   ├── kyrgyz-extra.js      # Extended collections, drills, passages & prompts
 │   │   ├── kyrgyz-rich.js       # Enriched collections, idioms, proverbs & drills
 │   │   ├── kyrgyz-vault-cards.js    # Expanded vocabulary & loanword replacement vault
-│   │   └── kyrgyz-vault-practice.js # Extended grammar drills, readings & writing prompts
+│   │   ├── kyrgyz-vault-practice.js # Extended grammar drills, readings & writing prompts
+│   │   └── kyrgyz-tilimpoz.js       # Orthography, calque-free, calendar & fauna practice (@tilimpoz)
 │   └── js/
 │       ├── store.js             # Local API + localStorage sync & SM-2 scheduler
 │       ├── kyrgyz-grammar.js    # Live 6-case + plural + possessive declension engine

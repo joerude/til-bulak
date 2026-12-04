@@ -379,6 +379,8 @@ html {
 
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   border: var(--rule-hair) solid var(--color-ink);
   border-radius: var(--radius-card);
   overflow: hidden;

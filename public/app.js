@@ -194,11 +194,17 @@ function preparePureQuizOptions() {
 function buildGrammarOrder(filter = ui.grammarFilter) {
   let drills = [...GRAMMAR_DRILLS];
   if (filter === 'cases') {
-    drills = drills.filter((d) => !['Этиш', 'Таандык', 'Жандооч', 'Байламта'].includes(d.category));
+    drills = drills.filter(
+      (d) => !['Этиш', 'Таандык', 'Жандооч', 'Байламта', 'Туура жаз', 'Калькасыз тил'].includes(d.category)
+    );
   } else if (filter === 'verbs') {
     drills = drills.filter((d) => ['Этиш', 'Таандык'].includes(d.category));
   } else if (filter === 'postpositions') {
     drills = drills.filter((d) => ['Жандооч', 'Байламта'].includes(d.category));
+  } else if (filter === 'orthography') {
+    drills = drills.filter((d) => d.category === 'Туура жаз');
+  } else if (filter === 'calquefree') {
+    drills = drills.filter((d) => d.category === 'Калькасыз тил');
   }
   ui.grammarOrder = drills;
   ui.grammarIndex = 0;
@@ -293,12 +299,21 @@ function renderHome() {
         <span class="index-row-arrow">→</span>
       </button>
 
-      <button type="button" class="index-row" data-go="grammar">
+      <button type="button" class="index-row" data-go="grammar" data-grammar-preset="all">
         <div>
           <span class="index-row-title">Жөндөмөлөр жана үндөштүк</span>
           <span class="index-row-sub">6 жөндөмө, жандоочтор, этиштер жана жөндөмө курагыч</span>
         </div>
         <span class="index-row-meta">${gStats.attempted ? `${gStats.correct}/${gStats.attempted} туура` : `${GRAMMAR_DRILLS.length} көнүгүү`}</span>
+        <span class="index-row-arrow">→</span>
+      </button>
+
+      <button type="button" class="index-row" data-go="grammar" data-grammar-preset="orthography">
+        <div>
+          <span class="index-row-title">Туура жаз жана Калькасыз тил</span>
+          <span class="index-row-sub">2019-жылкы орфография жана калькасыз сүйлөө (@tilimpoz негизинде)</span>
+        </div>
+        <span class="index-row-meta">${GRAMMAR_DRILLS.filter((d) => d.category === 'Туура жаз' || d.category === 'Калькасыз тил').length} көнүгүү</span>
         <span class="index-row-arrow">→</span>
       </button>
 
@@ -814,6 +829,8 @@ function renderGrammar() {
         <button type="button" class="${ui.grammarFilter === 'cases' ? 'active' : ''}" data-grammar-filter="cases">Жөндөмөлөр</button>
         <button type="button" class="${ui.grammarFilter === 'verbs' ? 'active' : ''}" data-grammar-filter="verbs">Этиш / Таандык</button>
         <button type="button" class="${ui.grammarFilter === 'postpositions' ? 'active' : ''}" data-grammar-filter="postpositions">Жандооч / Байламта</button>
+        <button type="button" class="${ui.grammarFilter === 'orthography' ? 'active' : ''}" data-grammar-filter="orthography">Туура жаз</button>
+        <button type="button" class="${ui.grammarFilter === 'calquefree' ? 'active' : ''}" data-grammar-filter="calquefree">Калькасыз тил</button>
       </div>
 
       <div style="display:flex; gap:12px; align-items:center;">
@@ -1156,6 +1173,11 @@ function bindViewEvents() {
       if (btn.dataset.lexiconTab) {
         ui.lexiconTab = btn.dataset.lexiconTab;
         if (ui.lexiconTab === 'pure') preparePureQuizOptions();
+      }
+      if (btn.dataset.grammarPreset) {
+        ui.grammarTab = 'drills';
+        ui.grammarFilter = btn.dataset.grammarPreset;
+        buildGrammarOrder(ui.grammarFilter);
       }
       render();
     });
