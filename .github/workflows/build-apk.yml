@@ -46,10 +46,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 til-bulak.apk --clobber
+          if gh release view v1.1.0 >/dev/null 2>&1; then
+            gh release upload v1.1.0 til-bulak.apk --clobber
           else
-            gh release create v1.0.0 til-bulak.apk \
-              --title "Тил Булак v1.0.0 (Android APK)" \
-              --notes "Offline Android APK for Тил Булак — Kyrgyz practice app with 122 flashcards, 30 grammar drills, 7 readings, and 12 writing/voice prompts (RU + EN references)."
+            gh release create v1.1.0 til-bulak.apk \
+              --title "Тил Булак v1.1.0 (Android APK)" \
+              --notes "Offline Android APK for Тил Булак — 202 flashcards across 10 collections, Калка → Таза сөз loanword replacement trainer, pocket RU/EN/KY dictionary search, 46 grammar drills + interactive 6-case noun declension lab, 10 readings, and 18 writing/voice prompts."
           fi
