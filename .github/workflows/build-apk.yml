@@ -69,5 +69,5 @@ jobs:
           else
             gh release create "$TAG" til-bulak.apk \
               --title "Тил Булак ${TAG} (Hallmark Vellum · Signed Release APK)" \
-              --notes "Offline signed release Android APK for Тил Булак ${TAG} (Hallmark Vellum design system — 408 flashcards across 17 collections, 139 Таза сөз loanword pairs, 110 grammar/orthography/calque-free drills + Declension Lab, 18 authentic readings, 36 writing/voice prompts, including curated Туура жаз & Калькасыз тил practice inspired by @tilimpoz). Signed with persistent release key for seamless in-place upgrades."
+              --notes "Offline signed release Android APK for Тил Булак ${TAG} (3-path onboarding for Russian-only beginners, heritage speakers & fluent natives; adaptive RU / KY+RU / KY interface; culturally grounded Булак behavioral progress & reward system with 7 ranks, 8 milestones, daily progress ribbon, 7-day rhythm & 3-step daily plan; 408 flashcards, 139 Таза сөз pairs, 110 grammar/orthography/calque-free drills, 18 readings, 36 writing prompts). Signed with persistent release key for seamless in-place upgrades."
           fi

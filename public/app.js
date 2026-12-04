@@ -16,6 +16,14 @@ import {
   normalizeKyrgyzAnswer,
 } from './js/kyrgyz-input.js';
 import { declineKyrgyzNoun } from './js/kyrgyz-grammar.js';
+import {
+  TRACKS,
+  getTrack,
+  getRankProgress,
+  evaluateMilestones,
+  t,
+  pickText,
+} from './js/tracks.js';
 
 const KYRGYZ_MONTHS = [
   'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
@@ -26,6 +34,7 @@ const DECLINER_SAMPLES = ['Бишкек', 'үй', 'жумуш', 'китеп', '�
 
 const ui = {
   view: 'home',
+  showOnboarding: false,
   lastFocusedInput: null,
 
   // Lexicon / Flashcards
@@ -89,6 +98,8 @@ function getDueCount() {
 
 function showToast(message) {
   const container = document.getElementById('toast-container');
+  if (!container) return;
+  container.innerHTML = '';
   const toast = document.createElement('div');
   toast.className = 'toast';
   toast.textContent = message;
@@ -97,7 +108,7 @@ function showToast(message) {
     toast.style.opacity = '0';
     toast.style.transition = 'opacity 0.2s ease';
     setTimeout(() => toast.remove(), 220);
-  }, 2000);
+  }, 2200);
 }
 
 function formatKyrgyzDate() {
@@ -105,11 +116,65 @@ function formatKyrgyzDate() {
   return `${d.getDate()}-${KYRGYZ_MONTHS[d.getMonth()]}, ${d.getFullYear()}`;
 }
 
+function getUiLang() {
+  return store.getUiLang();
+}
+
 function getTimeGreeting() {
+  const lang = getUiLang();
   const h = new Date().getHours();
-  if (h >= 5 && h < 12) return 'Кутман таң.';
-  if (h >= 12 && h < 18) return 'Кутман күн.';
-  return 'Кутман кеч.';
+  if (h >= 5 && h < 12) return t('greeting_morning', lang);
+  if (h >= 12 && h < 18) return t('greeting_day', lang);
+  return t('greeting_evening', lang);
+}
+
+function getMilestoneContext() {
+  const allCards = getAllCards();
+  const masteredCount = allCards.filter((c) => store.isCardMastered(c.id)).length;
+  const today = store.getTodayActions();
+  const dailyGoal = store.getDailyGoal();
+  const streak = store.getEffectiveStreak();
+  return {
+    masteredCount,
+    todayTotal: today.total,
+    dailyGoal,
+    effectiveStreak: streak.days,
+    shielded: streak.shielded,
+  };
+}
+
+function runWithProgressFeedback(actionFn) {
+  const uiLang = getUiLang();
+  const prevDrops = store.state.drops || 0;
+  const prevRank = getRankProgress(prevDrops).current.id;
+  const prevToday = store.getTodayActions().total;
+  const goal = store.getDailyGoal();
+
+  actionFn();
+
+  const nextDrops = store.state.drops || 0;
+  const nextRankInfo = getRankProgress(nextDrops);
+  const nextToday = store.getTodayActions().total;
+  const milestones = evaluateMilestones(store.state, getMilestoneContext());
+  const doneIds = milestones.filter((m) => m.done).map((m) => m.id);
+  const newlyUnlocked = store.recordUnlockedMilestones(doneIds);
+
+  if (nextRankInfo.current.id !== prevRank) {
+    const rankLabel = pickText(uiLang, `${nextRankInfo.current.ky} (${nextRankInfo.current.ru})`, nextRankInfo.current.ky);
+    showToast(uiLang === 'ky' ? `Жаңы тепкич: ${rankLabel}` : `Новая ступень: ${rankLabel}`);
+  } else if (prevToday < goal && nextToday >= goal) {
+    showToast(
+      uiLang === 'ky'
+        ? `Күндүк булак толду (${nextToday}/${goal})`
+        : `Дневной родник наполнен (${nextToday}/${goal})`
+    );
+  } else if (newlyUnlocked.length > 0) {
+    const m = milestones.find((x) => x.id === newlyUnlocked[0]);
+    if (m) {
+      const title = pickText(uiLang, m.titleRu, m.titleKy);
+      showToast(uiLang === 'ky' ? `Белги ачылды: ${title}` : `Веха открыта: ${title}`);
+    }
+  }
 }
 
 function getWordOfTheDay() {
@@ -213,11 +278,25 @@ function buildGrammarOrder(filter = ui.grammarFilter) {
 }
 
 function updateTopbar() {
+  const uiLang = getUiLang();
   const due = getDueCount();
   const countEl = document.getElementById('nav-due-count');
   if (countEl) {
     countEl.textContent = due > 0 ? String(due) : '';
   }
+
+  const labelMap = {
+    'nav-label-home': 'nav_home',
+    'nav-label-flashcards': 'nav_lexicon',
+    'nav-label-grammar': 'nav_grammar',
+    'nav-label-reading': 'nav_reading',
+    'nav-label-journal': 'nav_journal',
+  };
+  Object.entries(labelMap).forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = t(key, uiLang);
+  });
+
   document.querySelectorAll('.nav-tab').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === ui.view);
   });
@@ -225,43 +304,315 @@ function updateTopbar() {
   document.querySelectorAll('.ref-lang-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.refLang === lang);
   });
+
+  const ribbon = document.getElementById('progress-ribbon');
+  if (ribbon) {
+    const hasTrack = Boolean(store.state.profile?.track);
+    if (!hasTrack || ui.showOnboarding) {
+      ribbon.hidden = true;
+    } else {
+      ribbon.hidden = false;
+      const track = getTrack(store.state.profile.track);
+      const today = store.getTodayActions();
+      const goal = store.getDailyGoal();
+      const ratio = Math.min(1, today.total / Math.max(1, goal));
+      const rank = getRankProgress(store.state.drops || 0);
+      const streak = store.getEffectiveStreak();
+      const rankName = uiLang === 'ru' ? `${rank.current.ky} (${rank.current.ru})` : rank.current.ky;
+      const goalWord = uiLang === 'ky' ? 'Күндүк булак' : 'Цель дня';
+      const streakText =
+        streak.days > 0
+          ? uiLang === 'ky'
+            ? `${streak.days} күн катар`
+            : `${streak.days} дн. ритм`
+          : uiLang === 'ky'
+            ? 'Бүгүн башта'
+            : 'Старт сегодня';
+      const trackBadge = uiLang === 'ky' ? track.badgeKy : track.badgeRu;
+
+      ribbon.innerHTML = `
+        <div class="progress-ribbon-inner">
+          <div class="ribbon-stat">
+            <span class="ribbon-rank">${escapeHtml(rankName)}</span>
+            <span class="ribbon-sep" aria-hidden="true">·</span>
+            <span class="num">${store.state.drops || 0} ${uiLang === 'ky' ? 'тамчы' : 'кап.'}</span>
+            <span class="ribbon-sep" aria-hidden="true">·</span>
+            <span class="num">${escapeHtml(streakText)}</span>
+          </div>
+          <div class="ribbon-meter-wrap" title="${escapeHtml(goalWord)}: ${today.total}/${goal}">
+            <span class="ribbon-goal-label">${escapeHtml(goalWord)}</span>
+            <div class="meter-track meter-thin">
+              <div class="meter-fill ${today.total >= goal ? 'is-complete' : ''}" style="transform: scaleX(${ratio.toFixed(3)});"></div>
+            </div>
+            <span class="num ribbon-goal-num">${today.total}/${goal}</span>
+          </div>
+          <button type="button" class="ribbon-track-btn" id="open-track-switcher-btn">${escapeHtml(trackBadge)}</button>
+        </div>
+      `;
+      document.getElementById('open-track-switcher-btn')?.addEventListener('click', () => {
+        ui.showOnboarding = true;
+        render();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      });
+    }
+  }
 }
 
-// === VIEW 1: TODAY (Бүгүн) ===
-function renderHome() {
-  const allCards = getAllCards();
-  const dueCount = getDueCount();
-  const masteredCount = allCards.filter((c) => store.isCardMastered(c.id)).length;
-  const gStats = store.state.grammarStats || { attempted: 0, correct: 0 };
-  const readDone = (store.state.completedReadings || []).length;
-  const entriesCount = (store.state.journalEntries || []).length;
+// === ENTRY GATE: 3-PATH ONBOARDING SELECTOR ===
+function renderOnboarding() {
+  const currentTrackId = store.state.profile?.track || null;
 
-  const wotd = getWordOfTheDay();
-  const proverb = getProverbOfTheDay();
-
-  const deckRows = DECKS.map((deck) => {
-    const cards = allCards.filter((c) => c.deck === deck.id);
-    const mastered = cards.filter((c) => store.isCardMastered(c.id)).length;
+  const cardsHtml = TRACKS.map((tr) => {
+    const isCurrent = tr.id === currentTrackId;
     return `
-      <button type="button" class="index-row" data-open-deck="${deck.id}">
-        <div>
-          <span class="index-row-title">${escapeHtml(deck.title)}</span>
-          <span class="index-row-sub">${escapeHtml(deck.subtitle)}</span>
+      <button type="button" class="track-card ${isCurrent ? 'is-current' : ''}" data-select-track="${tr.id}">
+        <div class="track-card-top">
+          <span class="kicker">${escapeHtml(tr.kicker)}</span>
+          <span class="track-goal-tag num">${tr.dailyGoal} шагов / день</span>
         </div>
-        <span class="index-row-meta">${mastered} / ${cards.length}</span>
-        <span class="index-row-arrow">→</span>
+        <h2 class="track-card-title">${escapeHtml(tr.titleRu)}</h2>
+        <div class="track-card-ky">${escapeHtml(tr.titleKy)}</div>
+        <p class="track-card-desc">${escapeHtml(tr.subtitleRu)}</p>
+        <div class="track-card-foot">
+          <span>${escapeHtml(tr.badgeRu)}</span>
+          <span class="index-row-arrow">${isCurrent ? 'Текущий путь ✓' : 'Выбрать →'}</span>
+        </div>
       </button>
     `;
   }).join('');
 
   return `
+    <section class="onboarding-sheet fibre">
+      <div class="onboarding-head">
+        <div>
+          <div class="kicker">Тил Булак · Персональный старт</div>
+          <h1 class="onboarding-title">Выберите свой путь в кыргызском языке</h1>
+          <p class="onboarding-sub">
+            Интерфейс, дневной план, словарь и тренажёры сразу подстроятся под ваш уровень.
+            Если вы знаете только русский — начните с маршрута 01, все меню и подсказки будут на русском.
+          </p>
+        </div>
+        ${
+          currentTrackId
+            ? `<button type="button" class="btn btn-outline btn-sm" id="close-onboarding-btn">Назад</button>`
+            : ''
+        }
+      </div>
+
+      <div class="track-grid">${cardsHtml}</div>
+
+      <p class="onboarding-foot-note">
+        Путь и язык интерфейса (RU / KY+RU / KY) можно переключить в любой момент — весь прогресс сохраняется.
+        Входной маршрут для англоязычных пользователей появится в следующем обновлении.
+      </p>
+    </section>
+  `;
+}
+
+// === VIEW 1: TODAY (Бүгүн / Сегодня) ===
+function renderHome() {
+  const uiLang = getUiLang();
+  const track = getTrack(store.state.profile?.track || 'heritage');
+  const allCards = getAllCards();
+  const dueCount = getDueCount();
+  const ctx = getMilestoneContext();
+  const masteredCount = ctx.masteredCount;
+  const gStats = store.state.grammarStats || { attempted: 0, correct: 0 };
+  const readDone = (store.state.completedReadings || []).length;
+  const entriesCount = (store.state.journalEntries || []).length;
+  const today = store.getTodayActions();
+  const goal = ctx.dailyGoal;
+  const dailyRatio = Math.min(1, today.total / Math.max(1, goal));
+  const drops = store.state.drops || 0;
+  const rank = getRankProgress(drops);
+  const week = store.getWeekRhythm();
+  const milestones = evaluateMilestones(store.state, ctx);
+  const unlockedCount = milestones.filter((m) => m.done).length;
+
+  const wotd = getWordOfTheDay();
+  const proverb = getProverbOfTheDay();
+
+  // Guided 3-step Daily Plan tailored to the chosen track
+  const planHtml = track.planSteps
+    .map((step, idx) => {
+      const doneVal =
+        step.id === 'cards'
+          ? today.cards
+          : step.id === 'drills'
+            ? today.drills
+            : step.id === 'pure'
+              ? today.pure
+              : step.id === 'reading'
+                ? today.readings
+                : today.journal;
+      const isDone = doneVal >= step.target;
+      const stepRatio = Math.min(1, doneVal / Math.max(1, step.target));
+      const title = uiLang === 'ky' ? step.titleKy : step.titleRu;
+      const sub = uiLang === 'ky' ? step.subKy : step.subRu;
+      return `
+        <button type="button" class="plan-step ${isDone ? 'is-done' : ''}" data-plan-idx="${idx}">
+          <span class="plan-check num" aria-hidden="true">${isDone ? '✓' : idx + 1}</span>
+          <div class="plan-body">
+            <div class="plan-title">${escapeHtml(title)}</div>
+            <div class="plan-sub">${escapeHtml(sub)}</div>
+            <div class="meter-track meter-thin" style="margin-top:8px;">
+              <div class="meter-fill ${isDone ? 'is-complete' : ''}" style="transform: scaleX(${stepRatio.toFixed(3)});"></div>
+            </div>
+          </div>
+          <span class="index-row-meta num">${Math.min(doneVal, step.target)} / ${step.target}</span>
+          <span class="index-row-arrow">→</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  // 7-day habit rhythm bars
+  const rhythmHtml = week
+    .map((day) => {
+      const lbl = uiLang === 'ky' ? day.labelKy : day.labelRu;
+      const scaleY = day.count === 0 ? 0.08 : Math.max(0.22, day.ratio);
+      return `
+        <div class="rhythm-col ${day.isToday ? 'is-today' : ''} ${day.goalHit ? 'is-hit' : ''}" title="${day.key}: ${day.count}/${goal}">
+          <div class="rhythm-bar-box">
+            <div class="rhythm-bar-fill ${day.count > 0 ? 'has-activity' : ''} ${day.goalHit ? 'is-complete' : ''}" style="transform: scaleY(${scaleY.toFixed(3)});"></div>
+          </div>
+          <span class="rhythm-day">${escapeHtml(lbl)}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  // Behavioral milestones grid
+  const milestonesHtml = milestones
+    .map((m) => {
+      const mRatio = Math.min(1, m.current / Math.max(1, m.target));
+      const title = uiLang === 'ru' ? `${m.titleRu} · ${m.titleKy}` : m.titleKy;
+      const desc = uiLang === 'ky' ? m.descKy : m.descRu;
+      return `
+        <div class="milestone-tile ${m.done ? 'is-unlocked' : ''}">
+          <div class="milestone-head">
+            <span class="milestone-title">${escapeHtml(title)}</span>
+            <span class="milestone-status num">${m.done ? '✓' : `${m.current}/${m.target}`}</span>
+          </div>
+          <div class="milestone-desc">${escapeHtml(desc)}</div>
+          <div class="meter-track meter-thin" style="margin-top:8px;">
+            <div class="meter-fill ${m.done ? 'is-complete' : ''}" style="transform: scaleX(${mRatio.toFixed(3)});"></div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const renderDeckRow = (deck) => {
+    const cards = allCards.filter((c) => c.deck === deck.id);
+    const mastered = cards.filter((c) => store.isCardMastered(c.id)).length;
+    const reviewed = cards.filter((c) => Boolean(store.state.srs[c.id])).length;
+    const ratio = cards.length ? Math.min(1, (mastered + reviewed * 0.35) / cards.length) : 0;
+    return `
+      <button type="button" class="index-row" data-open-deck="${deck.id}">
+        <div style="flex:1; min-width:0;">
+          <span class="index-row-title">${escapeHtml(deck.title)}</span>
+          <span class="index-row-sub">${escapeHtml(deck.subtitle)}</span>
+          <div class="meter-track meter-thin deck-meter">
+            <div class="meter-fill ${mastered === cards.length && cards.length > 0 ? 'is-complete' : ''}" style="transform: scaleX(${ratio.toFixed(3)});"></div>
+          </div>
+        </div>
+        <span class="index-row-meta num">${mastered} / ${cards.length}</span>
+        <span class="index-row-arrow">→</span>
+      </button>
+    `;
+  };
+
+  const recSet = new Set(track.recommendedDecks);
+  const recommendedDecksHtml = track.recommendedDecks
+    .map((id) => DECKS.find((d) => d.id === id))
+    .filter(Boolean)
+    .map(renderDeckRow)
+    .join('');
+  const remainingDecksHtml = DECKS.filter((d) => !recSet.has(d.id)).map(renderDeckRow).join('');
+
+  const rankTitle =
+    uiLang === 'ru'
+      ? `${rank.current.ky} — ${rank.current.ru}`
+      : uiLang === 'ky'
+        ? rank.current.ky
+        : `${rank.current.ky} · ${rank.current.ru}`;
+  const rankDesc = uiLang === 'ky' ? rank.current.descKy : rank.current.descRu;
+  const nextRankHint = rank.next
+    ? uiLang === 'ky'
+      ? `Кийинки тепкичке («${rank.next.ky}»): ${rank.remaining} тамчы`
+      : `До ступени «${rank.next.ky} (${rank.next.ru})»: ${rank.remaining} кап.`
+    : uiLang === 'ky'
+      ? 'Жогорку тепкичке жеттиңиз'
+      : 'Достигнута высшая ступень';
+
+  const streakLabel =
+    ctx.effectiveStreak > 0
+      ? uiLang === 'ky'
+        ? `${ctx.effectiveStreak} күн катар${ctx.shielded ? ' (дем алыш коргоосу)' : ''}`
+        : `${ctx.effectiveStreak} дн. подряд${ctx.shielded ? ' (1 день защиты)' : ''}`
+      : uiLang === 'ky'
+        ? 'Бүгүн биринчи кадам жасаңыз'
+        : 'Сделайте первый шаг сегодня';
+
+  return `
     <section class="today-masthead">
-      <div class="today-date">${formatKyrgyzDate()}</div>
-      <h1 class="today-greeting">${getTimeGreeting()}</h1>
+      <div class="masthead-top-row">
+        <div class="today-date">${formatKyrgyzDate()}</div>
+        <div class="masthead-controls">
+          <div class="segmented segmented-compact" role="group" aria-label="Язык интерфейса">
+            <button type="button" class="${uiLang === 'ru' ? 'active' : ''}" data-ui-lang="ru">RU</button>
+            <button type="button" class="${uiLang === 'ru-ky' ? 'active' : ''}" data-ui-lang="ru-ky">KY+RU</button>
+            <button type="button" class="${uiLang === 'ky' ? 'active' : ''}" data-ui-lang="ky">KY</button>
+          </div>
+          <button type="button" class="text-link" id="home-switch-track-btn">${escapeHtml(t('switch_track_btn', uiLang))}</button>
+        </div>
+      </div>
+      <h1 class="today-greeting">${escapeHtml(getTimeGreeting())}</h1>
     </section>
 
+    <section class="progress-sheet fibre">
+      <div class="progress-grid">
+        <div class="progress-block">
+          <div class="kicker">${uiLang === 'ky' ? `Тепкич ${rank.index + 1}/${rank.totalRanks}` : `Ступень ${rank.index + 1} из ${rank.totalRanks} · Булак`}</div>
+          <div class="rank-headline">
+            <span class="rank-name">${escapeHtml(rankTitle)}</span>
+            <span class="rank-drops num">${drops} ${uiLang === 'ky' ? 'тамчы' : 'кап.'}</span>
+          </div>
+          <div class="rank-desc">${escapeHtml(rankDesc)}</div>
+          <div class="meter-track" style="margin-top:12px;">
+            <div class="meter-fill ${!rank.next ? 'is-complete' : ''}" style="transform: scaleX(${rank.ratio.toFixed(3)});"></div>
+          </div>
+          <div class="progress-meta-row">
+            <span>${escapeHtml(nextRankHint)}</span>
+          </div>
+        </div>
+
+        <div class="progress-block">
+          <div class="progress-head-inline">
+            <span class="kicker">${escapeHtml(t('daily_goal_label', uiLang))}</span>
+            <span class="num daily-goal-count">${today.total} / ${goal}</span>
+          </div>
+          <div class="meter-track" style="margin-top:8px;">
+            <div class="meter-fill ${today.total >= goal ? 'is-complete' : ''}" style="transform: scaleX(${dailyRatio.toFixed(3)});"></div>
+          </div>
+          <div class="progress-meta-row">
+            <span>${escapeHtml(streakLabel)}</span>
+            <span>${escapeHtml(t('week_rhythm', uiLang))}</span>
+          </div>
+          <div class="rhythm-grid">${rhythmHtml}</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-label">
+      <h2>${escapeHtml(t('daily_plan_title', uiLang))}</h2>
+      <span class="kicker">${escapeHtml(uiLang === 'ky' ? track.badgeKy : track.badgeRu)}</span>
+    </div>
+    <div class="plan-list">${planHtml}</div>
+
     <article class="featured-entry fibre">
-      <div class="kicker">Күндүн сөзү</div>
+      <div class="kicker">${escapeHtml(t('wotd_kicker', uiLang))}</div>
       <div class="featured-word">${escapeHtml(wotd.kyrgyz)}</div>
       <div class="featured-meaning">${refHtml(wotd.meaningRu, wotd.meaning)}</div>
       <blockquote class="featured-quote">
@@ -276,79 +627,90 @@ function renderHome() {
     </div>
 
     <div class="section-label">
-      <h2>Күндүк машыгуу</h2>
-      <span class="kicker">${masteredCount} / ${allCards.length} сөз өздөштүрүлдү</span>
+      <h2>${escapeHtml(t('milestones_title', uiLang))}</h2>
+      <span class="kicker num">${unlockedCount} / ${milestones.length}</span>
+    </div>
+    <div class="milestone-grid">${milestonesHtml}</div>
+
+    <div class="section-label">
+      <h2>${escapeHtml(t('practice_title', uiLang))}</h2>
+      <span class="kicker num">${masteredCount} / ${allCards.length} ${escapeHtml(t('mastered_suffix', uiLang))}</span>
     </div>
 
     <div class="index-list">
       <button type="button" class="index-row" data-go="flashcards" data-deck="due">
         <div>
-          <span class="index-row-title">Сөздүк кайталоо</span>
-          <span class="index-row-sub">Аралыктуу кайталоо жана жазып текшерүү</span>
+          <span class="index-row-title">${escapeHtml(t('row_cards_title', uiLang))}</span>
+          <span class="index-row-sub">${escapeHtml(t('row_cards_sub', uiLang))}</span>
         </div>
-        <span class="index-row-meta">${dueCount} кайталоо</span>
+        <span class="index-row-meta num">${dueCount}</span>
         <span class="index-row-arrow">→</span>
       </button>
 
       <button type="button" class="index-row" data-go="flashcards" data-lexicon-tab="pure">
         <div>
-          <span class="index-row-title">Калка → Таза кыргызча</span>
-          <span class="index-row-sub">Орусча сөздөрдүн ордуна күнүмдүк таза кыргызчасын табуу</span>
+          <span class="index-row-title">${escapeHtml(t('row_pure_title', uiLang))}</span>
+          <span class="index-row-sub">${escapeHtml(t('row_pure_sub', uiLang))}</span>
         </div>
-        <span class="index-row-meta">${getLoanwordCards().length} сөз</span>
+        <span class="index-row-meta num">${getLoanwordCards().length}</span>
         <span class="index-row-arrow">→</span>
       </button>
 
       <button type="button" class="index-row" data-go="grammar" data-grammar-preset="all">
         <div>
-          <span class="index-row-title">Жөндөмөлөр жана үндөштүк</span>
-          <span class="index-row-sub">6 жөндөмө, жандоочтор, этиштер жана жөндөмө курагыч</span>
+          <span class="index-row-title">${escapeHtml(t('row_grammar_title', uiLang))}</span>
+          <span class="index-row-sub">${escapeHtml(t('row_grammar_sub', uiLang))}</span>
         </div>
-        <span class="index-row-meta">${gStats.attempted ? `${gStats.correct}/${gStats.attempted} туура` : `${GRAMMAR_DRILLS.length} көнүгүү`}</span>
+        <span class="index-row-meta num">${gStats.attempted ? `${gStats.correct}/${gStats.attempted}` : `${GRAMMAR_DRILLS.length}`}</span>
         <span class="index-row-arrow">→</span>
       </button>
 
-      <button type="button" class="index-row" data-go="grammar" data-grammar-preset="orthography">
+      <button type="button" class="index-row" data-go="grammar" data-grammar-preset="${track.id === 'heritage' ? 'calquefree' : 'orthography'}">
         <div>
-          <span class="index-row-title">Туура жаз жана Калькасыз тил</span>
-          <span class="index-row-sub">2019-жылкы орфография жана калькасыз сүйлөө (@tilimpoz негизинде)</span>
+          <span class="index-row-title">${escapeHtml(t('row_ortho_title', uiLang))}</span>
+          <span class="index-row-sub">${escapeHtml(t('row_ortho_sub', uiLang))}</span>
         </div>
-        <span class="index-row-meta">${GRAMMAR_DRILLS.filter((d) => d.category === 'Туура жаз' || d.category === 'Калькасыз тил').length} көнүгүү</span>
+        <span class="index-row-meta num">${GRAMMAR_DRILLS.filter((d) => d.category === 'Туура жаз' || d.category === 'Калькасыз тил').length}</span>
         <span class="index-row-arrow">→</span>
       </button>
 
       <button type="button" class="index-row" data-go="reading">
         <div>
-          <span class="index-row-title">Окуу жана боштуктар</span>
-          <span class="index-row-sub">Түшүндүрмөлүү кыргызча тексттер</span>
+          <span class="index-row-title">${escapeHtml(t('row_reading_title', uiLang))}</span>
+          <span class="index-row-sub">${escapeHtml(t('row_reading_sub', uiLang))}</span>
         </div>
-        <span class="index-row-meta">${readDone} / ${READINGS.length} окулду</span>
+        <span class="index-row-meta num">${readDone} / ${READINGS.length}</span>
         <span class="index-row-arrow">→</span>
       </button>
 
       <button type="button" class="index-row" data-go="journal">
         <div>
-          <span class="index-row-title">Күндөлүк жана үн машыгуусу</span>
-          <span class="index-row-sub">Кыргызча эркин жазуу жана сүйлөп угуу</span>
+          <span class="index-row-title">${escapeHtml(t('row_journal_title', uiLang))}</span>
+          <span class="index-row-sub">${escapeHtml(t('row_journal_sub', uiLang))}</span>
         </div>
-        <span class="index-row-meta">${entriesCount} жазма</span>
+        <span class="index-row-meta num">${entriesCount}</span>
         <span class="index-row-arrow">→</span>
       </button>
     </div>
 
     <div class="section-label">
-      <h2>Сөздүк топтомдору</h2>
-      <button type="button" class="text-link" id="home-add-word-btn">+ Жеке сөз кошуу</button>
+      <h2>${escapeHtml(t('recommended_decks', uiLang))}</h2>
+      <button type="button" class="text-link" id="home-add-word-btn">${escapeHtml(t('add_word_btn', uiLang))}</button>
     </div>
+    <div class="index-list">${recommendedDecksHtml}</div>
 
-    <div class="index-list">${deckRows}</div>
+    <div class="section-label">
+      <h2>${escapeHtml(t('all_decks', uiLang))}</h2>
+      <span class="kicker num">${DECKS.length}</span>
+    </div>
+    <div class="index-list">${remainingDecksHtml}</div>
 
     <footer class="backup-footer">
-      <span>Бардык прогресс жергиликтүү сакталат</span>
+      <span>${escapeHtml(t('backup_note', uiLang))}</span>
       <div style="display:flex; gap:14px; align-items:center;">
-        <button type="button" class="text-link" id="export-backup-btn">Көчүрмө сактоо (JSON)</button>
+        <button type="button" class="text-link" id="export-backup-btn">${escapeHtml(t('backup_export', uiLang))}</button>
         <label class="text-link" style="cursor:pointer;">
-          Жүктөө
+          ${escapeHtml(t('backup_import', uiLang))}
           <input type="file" id="import-backup-input" accept="application/json" hidden />
         </label>
       </div>
@@ -457,6 +819,7 @@ function renderPureKyrgyzDrill() {
 }
 
 function renderFlashcards() {
+  const uiLang = getUiLang();
   const all = getAllCards();
   const dueCount = getDueCount();
   const customCount = (store.state.customCards || []).length;
@@ -465,15 +828,15 @@ function renderFlashcards() {
   const headerHtml = `
     <div class="page-head">
       <div>
-        <h1 class="page-title">Сөздүк</h1>
+        <h1 class="page-title">${escapeHtml(t('lexicon_title', uiLang))}</h1>
       </div>
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
         <div class="segmented" role="group" aria-label="Сөздүк режими">
-          <button type="button" class="${ui.lexiconTab === 'cards' ? 'active' : ''}" data-lexicon-tab="cards">Карточкалар</button>
-          <button type="button" class="${ui.lexiconTab === 'search' ? 'active' : ''}" data-lexicon-tab="search">Тизме (${all.length})</button>
-          <button type="button" class="${ui.lexiconTab === 'pure' ? 'active' : ''}" data-lexicon-tab="pure">Таза сөз</button>
+          <button type="button" class="${ui.lexiconTab === 'cards' ? 'active' : ''}" data-lexicon-tab="cards">${escapeHtml(t('tab_cards', uiLang))}</button>
+          <button type="button" class="${ui.lexiconTab === 'search' ? 'active' : ''}" data-lexicon-tab="search">${escapeHtml(t('tab_list', uiLang))} (${all.length})</button>
+          <button type="button" class="${ui.lexiconTab === 'pure' ? 'active' : ''}" data-lexicon-tab="pure">${escapeHtml(t('tab_pure', uiLang))}</button>
         </div>
-        <button type="button" class="btn btn-outline btn-sm" id="open-add-card-btn">+ Сөз кошуу</button>
+        <button type="button" class="btn btn-outline btn-sm" id="open-add-card-btn">${escapeHtml(t('add_word_btn', uiLang))}</button>
       </div>
     </div>
   `;
@@ -700,15 +1063,16 @@ function renderDeclinerOutput(rawWord) {
 }
 
 function renderGrammar() {
+  const uiLang = getUiLang();
   const headerHtml = `
     <div class="page-head">
       <div>
-        <h1 class="page-title">Жөндөмө жана Грамматика</h1>
+        <h1 class="page-title">${escapeHtml(t('grammar_title', uiLang))}</h1>
       </div>
       <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
         <div class="segmented" role="group" aria-label="Грамматика режими">
-          <button type="button" class="${ui.grammarTab === 'drills' ? 'active' : ''}" data-grammar-tab="drills">Көнүгүүлөр</button>
-          <button type="button" class="${ui.grammarTab === 'decliner' ? 'active' : ''}" data-grammar-tab="decliner">Жөндөмө курагыч</button>
+          <button type="button" class="${ui.grammarTab === 'drills' ? 'active' : ''}" data-grammar-tab="drills">${escapeHtml(t('grammar_tab_drills', uiLang))}</button>
+          <button type="button" class="${ui.grammarTab === 'decliner' ? 'active' : ''}" data-grammar-tab="decliner">${escapeHtml(t('grammar_tab_decliner', uiLang))}</button>
         </div>
         ${
           ui.grammarTab === 'drills'
@@ -825,12 +1189,12 @@ function renderGrammar() {
 
     <div class="toolbar-row">
       <div class="segmented" role="group" aria-label="Бөлүм">
-        <button type="button" class="${ui.grammarFilter === 'all' ? 'active' : ''}" data-grammar-filter="all">Бардыгы</button>
-        <button type="button" class="${ui.grammarFilter === 'cases' ? 'active' : ''}" data-grammar-filter="cases">Жөндөмөлөр</button>
-        <button type="button" class="${ui.grammarFilter === 'verbs' ? 'active' : ''}" data-grammar-filter="verbs">Этиш / Таандык</button>
-        <button type="button" class="${ui.grammarFilter === 'postpositions' ? 'active' : ''}" data-grammar-filter="postpositions">Жандооч / Байламта</button>
-        <button type="button" class="${ui.grammarFilter === 'orthography' ? 'active' : ''}" data-grammar-filter="orthography">Туура жаз</button>
-        <button type="button" class="${ui.grammarFilter === 'calquefree' ? 'active' : ''}" data-grammar-filter="calquefree">Калькасыз тил</button>
+        <button type="button" class="${ui.grammarFilter === 'all' ? 'active' : ''}" data-grammar-filter="all">${escapeHtml(t('filter_all', uiLang))}</button>
+        <button type="button" class="${ui.grammarFilter === 'cases' ? 'active' : ''}" data-grammar-filter="cases">${escapeHtml(t('filter_cases', uiLang))}</button>
+        <button type="button" class="${ui.grammarFilter === 'verbs' ? 'active' : ''}" data-grammar-filter="verbs">${escapeHtml(t('filter_verbs', uiLang))}</button>
+        <button type="button" class="${ui.grammarFilter === 'postpositions' ? 'active' : ''}" data-grammar-filter="postpositions">${escapeHtml(t('filter_post', uiLang))}</button>
+        <button type="button" class="${ui.grammarFilter === 'orthography' ? 'active' : ''}" data-grammar-filter="orthography">${escapeHtml(t('filter_ortho', uiLang))}</button>
+        <button type="button" class="${ui.grammarFilter === 'calquefree' ? 'active' : ''}" data-grammar-filter="calquefree">${escapeHtml(t('filter_calque', uiLang))}</button>
       </div>
 
       <div style="display:flex; gap:12px; align-items:center;">
@@ -960,11 +1324,11 @@ function renderReading() {
   return `
     <div class="page-head">
       <div>
-        <h1 class="page-title">Окуу</h1>
+        <h1 class="page-title">${escapeHtml(t('reading_title', getUiLang()))}</h1>
       </div>
       <div class="segmented" role="group" aria-label="Режим">
-        <button type="button" class="${!ui.clozeMode ? 'active' : ''}" data-cloze-set="false">Окуу</button>
-        <button type="button" class="${ui.clozeMode ? 'active' : ''}" data-cloze-set="true">Боштуктар</button>
+        <button type="button" class="${!ui.clozeMode ? 'active' : ''}" data-cloze-set="false">${getUiLang() === 'ru' ? 'Чтение' : 'Окуу'}</button>
+        <button type="button" class="${ui.clozeMode ? 'active' : ''}" data-cloze-set="true">${getUiLang() === 'ru' ? 'Пропуски (Cloze)' : 'Боштуктар'}</button>
       </div>
     </div>
 
@@ -1051,10 +1415,10 @@ function renderJournal() {
   return `
     <div class="page-head">
       <div>
-        <h1 class="page-title">Жазуу</h1>
+        <h1 class="page-title">${escapeHtml(t('journal_title', getUiLang()))}</h1>
       </div>
       <button type="button" class="text-link" id="next-prompt-btn">
-        Башка тема (${(ui.promptIndex % JOURNAL_PROMPTS.length) + 1}/${JOURNAL_PROMPTS.length})
+        ${getUiLang() === 'ru' ? 'Другая тема' : 'Башка тема'} (${(ui.promptIndex % JOURNAL_PROMPTS.length) + 1}/${JOURNAL_PROMPTS.length})
       </button>
     </div>
 
@@ -1121,6 +1485,12 @@ function render() {
   const container = document.getElementById('view-container');
   if (!container) return;
 
+  if (!store.state.profile?.track || ui.showOnboarding) {
+    container.innerHTML = renderOnboarding();
+    bindViewEvents();
+    return;
+  }
+
   if (ui.view === 'home') container.innerHTML = renderHome();
   else if (ui.view === 'flashcards') container.innerHTML = renderFlashcards();
   else if (ui.view === 'grammar') container.innerHTML = renderGrammar();
@@ -1162,6 +1532,74 @@ function bindKyrgyzInputListeners(root = document.getElementById('view-container
 
 function bindViewEvents() {
   bindKyrgyzInputListeners();
+
+  // Onboarding / track selection
+  document.querySelectorAll('[data-select-track]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const trackId = btn.dataset.selectTrack;
+      const track = getTrack(trackId);
+      store.setTrack(trackId);
+      ui.showOnboarding = false;
+      ui.view = 'home';
+      ui.grammarFilter = track.defaultGrammarFilter;
+      buildGrammarOrder(ui.grammarFilter);
+      ui.readingId = track.recommendedReadingId;
+      resetFlashcardQueue(track.recommendedDecks[0] || 'due');
+      showToast(
+        track.defaultUiLang === 'ky'
+          ? `Багыт тандалды: ${track.badgeKy}`
+          : `Выбран маршрут: ${track.badgeRu}`
+      );
+      render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+  });
+
+  document.getElementById('close-onboarding-btn')?.addEventListener('click', () => {
+    ui.showOnboarding = false;
+    render();
+  });
+
+  document.getElementById('home-switch-track-btn')?.addEventListener('click', () => {
+    ui.showOnboarding = true;
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+
+  document.querySelectorAll('[data-ui-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.setUiLang(btn.dataset.uiLang);
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-plan-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const track = getTrack(store.state.profile?.track || 'heritage');
+      const step = track.planSteps[Number(btn.dataset.planIdx)];
+      if (!step?.action) return;
+      const a = step.action;
+      ui.view = a.view;
+      if (a.lexiconTab) {
+        ui.lexiconTab = a.lexiconTab;
+        if (a.lexiconTab === 'pure') preparePureQuizOptions();
+      }
+      if (a.deck) {
+        resetFlashcardQueue(a.deck);
+      }
+      if (a.grammarFilter) {
+        ui.grammarTab = 'drills';
+        ui.grammarFilter = a.grammarFilter;
+        buildGrammarOrder(a.grammarFilter);
+      }
+      if (a.readingId) {
+        ui.readingId = a.readingId;
+        ui.clozeMode = false;
+      }
+      render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+  });
 
   document.querySelectorAll('[data-go]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1259,8 +1697,9 @@ function bindViewEvents() {
       const choice = btn.dataset.pureOpt;
       ui.pureQuizSelected = choice;
       ui.pureScore.attempted += 1;
-      if (choice === card.kyrgyz) ui.pureScore.correct += 1;
-      store.recordActivity(choice === card.kyrgyz ? 10 : 4);
+      const isOk = choice === card.kyrgyz;
+      if (isOk) ui.pureScore.correct += 1;
+      runWithProgressFeedback(() => store.recordPureAnswer(isOk));
       render();
     });
   });
@@ -1382,7 +1821,7 @@ function bindViewEvents() {
       const drill = ui.grammarOrder[ui.grammarIndex % ui.grammarOrder.length];
       const choice = btn.dataset.grammarOpt;
       ui.grammarSelected = choice;
-      store.recordGrammarAnswer(drill.category, choice === drill.answer);
+      runWithProgressFeedback(() => store.recordGrammarAnswer(drill.category, choice === drill.answer));
       render();
     });
   });
@@ -1395,7 +1834,7 @@ function bindViewEvents() {
     const typed = input.value.trim();
     const ok = normalizeKyrgyzAnswer(typed) === normalizeKyrgyzAnswer(drill.answer);
     ui.grammarTypedResult = { ok, typed };
-    store.recordGrammarAnswer(drill.category, ok);
+    runWithProgressFeedback(() => store.recordGrammarAnswer(drill.category, ok));
     render();
   });
 
@@ -1480,7 +1919,7 @@ function bindViewEvents() {
       const ans = btn.dataset.readAns;
       ui.readingAnswers[qKey] = opt;
       if (opt === ans) {
-        store.markReadingComplete(ui.readingId);
+        runWithProgressFeedback(() => store.markReadingComplete(ui.readingId));
       }
       render();
     });
@@ -1525,10 +1964,12 @@ function bindViewEvents() {
       return;
     }
     const prompt = JOURNAL_PROMPTS[ui.promptIndex % JOURNAL_PROMPTS.length];
-    store.addJournalEntry({
-      promptId: prompt.id,
-      promptText: prompt.kyrgyz,
-      content: text,
+    runWithProgressFeedback(() => {
+      store.addJournalEntry({
+        promptId: prompt.id,
+        promptText: prompt.kyrgyz,
+        content: text,
+      });
     });
     ui.journalDraft = '';
     showToast('Сакталды');
@@ -1564,7 +2005,7 @@ function bindDictRowToggles() {
 function rateCurrentCard(rating) {
   const card = ui.sessionQueue[ui.cardIndex];
   if (!card) return;
-  store.reviewCard(card.id, rating);
+  runWithProgressFeedback(() => store.reviewCard(card.id, rating));
 
   if (rating === 'again') {
     ui.sessionQueue.push(card);
@@ -1597,7 +2038,9 @@ async function startVoiceRecording() {
       ui.recordedAudioUrl = URL.createObjectURL(blob);
       stream.getTracks().forEach((t) => t.stop());
       ui.isRecording = false;
-      store.recordActivity(10);
+      runWithProgressFeedback(() =>
+        store.recordActivity({ xpGain: 10, dropsGain: 2, stepWeight: 1, bucket: 'journal' })
+      );
       showToast('Үн жазылды');
       render();
     };
@@ -1631,6 +2074,8 @@ function closeCustomCardModal() {
 function setupGlobalEvents() {
   document.querySelectorAll('[data-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (!store.state.profile?.track) return;
+      ui.showOnboarding = false;
       ui.view = btn.dataset.view;
       if (ui.view === 'flashcards') resetFlashcardQueue(ui.selectedDeck);
       render();
@@ -1726,6 +2171,11 @@ window.__tilBulakHandleBack = () => {
   const modal = document.getElementById('custom-card-modal');
   if (modal && !modal.hidden) {
     closeCustomCardModal();
+    return true;
+  }
+  if (ui.showOnboarding && store.state.profile?.track) {
+    ui.showOnboarding = false;
+    render();
     return true;
   }
   if (ui.view !== 'home') {
