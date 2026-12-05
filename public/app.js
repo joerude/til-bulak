@@ -38,6 +38,7 @@ const ui = {
   showAllDecks: false,
   showAllMilestones: false,
   lastFocusedInput: null,
+  modalOpener: null,
 
   // Lexicon / Flashcards
   lexiconTab: 'cards', // 'cards' | 'search' | 'pure'
@@ -96,6 +97,58 @@ function getAllCards() {
 
 function getDueCount() {
   return getAllCards().filter((c) => store.isCardDue(c.id)).length;
+}
+
+function haptic(ms = 10) {
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try {
+    navigator.vibrate(ms);
+  } catch {
+    // ignore unsupported environments
+  }
+}
+
+function applyTheme() {
+  const pref = store.state.settings?.theme || 'auto';
+  const root = document.documentElement;
+  if (pref === 'light' || pref === 'dark') {
+    root.setAttribute('data-theme', pref);
+  } else {
+    root.removeAttribute('data-theme');
+  }
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const effectiveDark = pref === 'dark' || (pref === 'auto' && prefersDark);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', effectiveDark ? '#1A1815' : '#EFE9DC');
+  }
+  document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+    const active = btn.dataset.themeChoice === pref;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function getFocusableIn(container) {
+  return [...container.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')].filter(
+    (el) => !el.hidden && el.offsetParent !== null
+  );
+}
+
+function trapModalTab(e, modalEl) {
+  if (e.key !== 'Tab' || !modalEl || modalEl.hidden) return;
+  const items = getFocusableIn(modalEl);
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
 }
 
 function showToast(message) {
@@ -162,20 +215,25 @@ function runWithProgressFeedback(actionFn) {
   const newlyUnlocked = store.recordUnlockedMilestones(doneIds);
 
   if (nextRankInfo.current.id !== prevRank) {
+    haptic(20);
     const rankLabel = pickText(uiLang, `${nextRankInfo.current.ky} (${nextRankInfo.current.ru})`, nextRankInfo.current.ky);
     showToast(uiLang === 'ky' ? `Жаңы тепкич: ${rankLabel}` : `Новая ступень: ${rankLabel}`);
   } else if (prevToday < goal && nextToday >= goal) {
+    haptic(18);
     showToast(
       uiLang === 'ky'
         ? `Күндүк булак толду (${nextToday}/${goal})`
         : `Дневной родник наполнен (${nextToday}/${goal})`
     );
   } else if (newlyUnlocked.length > 0) {
+    haptic(15);
     const m = milestones.find((x) => x.id === newlyUnlocked[0]);
     if (m) {
       const title = pickText(uiLang, m.titleRu, m.titleKy);
       showToast(uiLang === 'ky' ? `Белги ачылды: ${title}` : `Веха открыта: ${title}`);
     }
+  } else if (nextDrops > prevDrops) {
+    haptic(8);
   }
 }
 
@@ -356,8 +414,13 @@ function updateTopbar() {
   });
 
   document.querySelectorAll('.nav-tab').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.view === ui.view);
+    const isActive = btn.dataset.view === ui.view;
+    btn.classList.toggle('active', isActive);
+    if (isActive) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
+
+  applyTheme();
 
   const lang = getRefLang();
   document.querySelectorAll('.ref-lang-btn').forEach((btn) => {
@@ -418,6 +481,11 @@ function renderProgressSheet() {
     if (el) el.textContent = text;
   };
   setTxt('progress-modal-title', t('progress_sheet_title', uiLang));
+  setTxt('setting-theme-label', t('setting_theme_label', uiLang));
+  setTxt('setting-theme-sub', t('setting_theme_sub', uiLang));
+  setTxt('theme-btn-auto', t('theme_auto', uiLang));
+  setTxt('theme-btn-light', t('theme_light', uiLang));
+  setTxt('theme-btn-dark', t('theme_dark', uiLang));
   setTxt('setting-uilang-label', t('setting_uilang_label', uiLang));
   setTxt('setting-uilang-sub', t('setting_uilang_sub', uiLang));
   setTxt('setting-reflang-label', t('setting_reflang_label', uiLang));
@@ -546,13 +614,20 @@ function renderProgressSheet() {
 function openProgressModal() {
   const modal = document.getElementById('progress-modal');
   if (!modal) return;
+  ui.modalOpener = document.activeElement;
   modal.hidden = false;
   renderProgressSheet();
+  document.getElementById('close-progress-modal-btn')?.focus();
 }
 
 function closeProgressModal() {
   const modal = document.getElementById('progress-modal');
-  if (modal) modal.hidden = true;
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  if (ui.modalOpener && document.body.contains(ui.modalOpener)) {
+    ui.modalOpener.focus();
+  }
+  ui.modalOpener = null;
 }
 
 // === ENTRY GATE: 3-PATH ONBOARDING SELECTOR ===
@@ -2112,14 +2187,28 @@ function stopVoiceRecording() {
 
 function openCustomCardModal() {
   const modal = document.getElementById('custom-card-modal');
+  if (!modal) return;
+  ui.modalOpener = document.activeElement;
   modal.hidden = false;
+  ['kyrgyz-error', 'meaning-error'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.hidden = true;
+      el.textContent = '';
+    }
+  });
   modal.querySelector('input[name="kyrgyz"]')?.focus();
 }
 
 function closeCustomCardModal() {
   const modal = document.getElementById('custom-card-modal');
+  if (!modal || modal.hidden) return;
   modal.hidden = true;
   document.getElementById('custom-card-form')?.reset();
+  if (ui.modalOpener && document.body.contains(ui.modalOpener)) {
+    ui.modalOpener.focus();
+  }
+  ui.modalOpener = null;
 }
 
 function setupGlobalEvents() {
@@ -2148,6 +2237,17 @@ function setupGlobalEvents() {
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
   });
+
+  document.querySelectorAll('#progress-modal [data-theme-choice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.updateSettings({ theme: btn.dataset.themeChoice });
+      applyTheme();
+    });
+  });
+
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  }
 
   document.querySelectorAll('#progress-modal [data-ui-lang]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2202,16 +2302,51 @@ function setupGlobalEvents() {
 
   document.getElementById('custom-card-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
+    const form = e.target;
+    const uiLang = getUiLang();
+    const kyInput = form.querySelector('input[name="kyrgyz"]');
+    const meanInput = form.querySelector('input[name="meaning"]');
+    const kyErr = document.getElementById('kyrgyz-error');
+    const meanErr = document.getElementById('meaning-error');
+    const fd = new FormData(form);
     const kyrgyz = String(fd.get('kyrgyz') || '').trim();
     const meaning = String(fd.get('meaning') || '').trim();
-    if (!kyrgyz || !meaning) return;
+
+    let firstBad = null;
+    if (!kyrgyz) {
+      if (kyErr) {
+        kyErr.textContent = uiLang === 'ky' ? 'Кыргызча сөз жазыңыз' : 'Введите слово на кыргызском';
+        kyErr.hidden = false;
+      }
+      firstBad = firstBad || kyInput;
+    } else if (kyErr) {
+      kyErr.hidden = true;
+      kyErr.textContent = '';
+    }
+
+    if (!meaning) {
+      if (meanErr) {
+        meanErr.textContent = uiLang === 'ky' ? 'Маанисин же котормосун жазыңыз' : 'Введите перевод или значение';
+        meanErr.hidden = false;
+      }
+      firstBad = firstBad || meanInput;
+    } else if (meanErr) {
+      meanErr.hidden = true;
+      meanErr.textContent = '';
+    }
+
+    if (firstBad) {
+      firstBad.focus();
+      return;
+    }
+
     store.addCustomCard({
       kyrgyz,
       meaning,
       example: String(fd.get('example') || ''),
       note: String(fd.get('note') || ''),
     });
+    haptic(12);
     closeCustomCardModal();
     showToast(`«${kyrgyz}» кошулду`);
     if (ui.view === 'flashcards') resetFlashcardQueue(ui.selectedDeck);
@@ -2219,6 +2354,11 @@ function setupGlobalEvents() {
   });
 
   document.addEventListener('keydown', (e) => {
+    const progressModal = document.getElementById('progress-modal');
+    const cardModalEl = document.getElementById('custom-card-modal');
+    if (progressModal && !progressModal.hidden) trapModalTab(e, progressModal);
+    else if (cardModalEl && !cardModalEl.hidden) trapModalTab(e, cardModalEl);
+
     const tag = document.activeElement?.tagName;
     const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 

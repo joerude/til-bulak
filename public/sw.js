@@ -1,5 +1,5 @@
 // Offline-first Service Worker for Тил Булак iOS / Web PWA
-const CACHE_NAME = 'til-bulak-v1.6.2';
+const CACHE_NAME = 'til-bulak-v1.7.0';
 
 const PRECACHE_ASSETS = [
   './',

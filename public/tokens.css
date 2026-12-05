@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --space-3xs: 2px;
   --space-2xs: 4px;
   --space-xs: 8px;
@@ -30,6 +30,7 @@
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-micro: 120ms;
   --dur-short: 220ms;
+  --dur-base: 240ms;
   --dur-long: 420ms;
 
   --container: 840px;
@@ -85,4 +86,57 @@
   --tracking-display: -0.01em;
   --display-weight: 600;
   --fibre: 0.45;
+}
+
+/* Hallmark Vellum Night · dark colourway (WCAG AA >=4.5:1 verified) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(17% 0.014 70);
+  --color-paper-2: oklch(21% 0.016 70);
+  --color-paper-3: oklch(26% 0.016 70);
+  --color-sheet: oklch(23% 0.016 72);
+  --color-ink: oklch(93% 0.016 82);
+  --color-ink-2: oklch(81% 0.016 80);
+  --color-muted: oklch(68% 0.014 78);
+  --color-rule: oklch(37% 0.018 72);
+  --color-accent: oklch(73% 0.13 265);
+  --color-accent-deep: oklch(65% 0.14 265);
+  --color-accent-soft: oklch(27% 0.04 265);
+  --color-accent-ink: oklch(15% 0.02 265);
+  --color-focus: oklch(78% 0.14 265);
+  --color-field: var(--color-accent);
+  --color-error: oklch(72% 0.15 25);
+  --color-error-deep: oklch(64% 0.16 25);
+  --color-error-wash: oklch(25% 0.045 25);
+  --color-success: oklch(74% 0.12 152);
+  --color-success-wash: oklch(24% 0.04 152);
+  --color-scrim: oklch(8% 0.01 70 / 0.68);
+  --fibre: 0.18;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-paper: oklch(17% 0.014 70);
+    --color-paper-2: oklch(21% 0.016 70);
+    --color-paper-3: oklch(26% 0.016 70);
+    --color-sheet: oklch(23% 0.016 72);
+    --color-ink: oklch(93% 0.016 82);
+    --color-ink-2: oklch(81% 0.016 80);
+    --color-muted: oklch(68% 0.014 78);
+    --color-rule: oklch(37% 0.018 72);
+    --color-accent: oklch(73% 0.13 265);
+    --color-accent-deep: oklch(65% 0.14 265);
+    --color-accent-soft: oklch(27% 0.04 265);
+    --color-accent-ink: oklch(15% 0.02 265);
+    --color-focus: oklch(78% 0.14 265);
+    --color-field: var(--color-accent);
+    --color-error: oklch(72% 0.15 25);
+    --color-error-deep: oklch(64% 0.16 25);
+    --color-error-wash: oklch(25% 0.045 25);
+    --color-success: oklch(74% 0.12 152);
+    --color-success-wash: oklch(24% 0.04 152);
+    --color-scrim: oklch(8% 0.01 70 / 0.68);
+    --fibre: 0.18;
+  }
 }

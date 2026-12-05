@@ -54,6 +54,7 @@ const DEFAULT_STATE = {
     flashcardDirection: 'ky-en',
     autoTranslit: false,
     refLang: 'ru',
+    theme: 'auto',
   },
 };
 

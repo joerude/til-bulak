@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Перейти к содержанию</a>
+
   <header class="topbar">
     <div class="topbar-inner">
       <button type="button" class="brand-link" data-view="home" aria-label="Тил Булак">
@@ -32,14 +34,48 @@
       </button>
 
       <nav class="topnav" aria-label="Бөлүмдөр">
-        <button type="button" class="nav-tab active" data-view="home"><span id="nav-label-home">Сегодня</span></button>
-        <button type="button" class="nav-tab" data-view="flashcards">
-          <span id="nav-label-flashcards">Словарь</span>
-          <span class="nav-count num" id="nav-due-count"></span>
+        <button type="button" class="nav-tab active" data-view="home" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="6.5"/>
+            <polygon points="10,6.5 12.2,10 10,13.5 7.8,10"/>
+          </svg>
+          <span class="nav-text" id="nav-label-home">Сегодня</span>
         </button>
-        <button type="button" class="nav-tab" data-view="grammar"><span id="nav-label-grammar">Падежи</span></button>
-        <button type="button" class="nav-tab" data-view="reading"><span id="nav-label-reading">Чтение</span></button>
-        <button type="button" class="nav-tab" data-view="journal"><span id="nav-label-journal">Дневник</span></button>
+        <button type="button" class="nav-tab" data-view="flashcards">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="11" height="11" rx="1.5"/>
+            <path d="M7 5V3.5A1.5 1.5 0 0 1 8.5 2h8A1.5 1.5 0 0 1 18 3.5v8a1.5 1.5 0 0 1-1.5 1.5H14"/>
+          </svg>
+          <span class="nav-text-wrap">
+            <span class="nav-text" id="nav-label-flashcards">Словарь</span>
+            <span class="nav-count num" id="nav-due-count"></span>
+          </span>
+        </button>
+        <button type="button" class="nav-tab" data-view="grammar">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="17" y2="6"/>
+            <line x1="3" y1="10" x2="17" y2="10"/>
+            <line x1="3" y1="14" x2="17" y2="14"/>
+            <circle cx="7" cy="6" r="1.5" fill="var(--color-paper)"/>
+            <circle cx="13" cy="10" r="1.5" fill="var(--color-paper)"/>
+            <circle cx="9" cy="14" r="1.5" fill="var(--color-paper)"/>
+          </svg>
+          <span class="nav-text" id="nav-label-grammar">Падежи</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="reading">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 4.5h5a2.5 2.5 0 0 1 2.5 2.5v9.5a2 2 0 0 0-2-2H2.5z"/>
+            <path d="M17.5 4.5h-5A2.5 2.5 0 0 0 10 7v9.5a2 2 0 0 1 2-2h5.5z"/>
+          </svg>
+          <span class="nav-text" id="nav-label-reading">Чтение</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="journal">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13.5 3.5l3 3L7 16H4v-3z"/>
+            <line x1="4" y1="17.5" x2="16" y2="17.5"/>
+          </svg>
+          <span class="nav-text" id="nav-label-journal">Дневник</span>
+        </button>
       </nav>
 
       <div class="topbar-tools">
@@ -55,7 +91,7 @@
     </div>
   </header>
 
-  <main class="page-main">
+  <main class="page-main" id="main-content" tabindex="-1">
     <div id="view-container" class="app-container"></div>
   </main>
 
@@ -68,6 +104,17 @@
       </div>
       <div id="progress-sheet-body"></div>
       <div class="settings-block">
+        <div class="setting-row">
+          <div>
+            <div class="setting-label" id="setting-theme-label">Оформление</div>
+            <div class="setting-sub" id="setting-theme-sub">Светлый пергамент или тёмная тема</div>
+          </div>
+          <div class="segmented segmented-compact" role="group" aria-label="Оформление">
+            <button type="button" data-theme-choice="auto" id="theme-btn-auto">Авто</button>
+            <button type="button" data-theme-choice="light" id="theme-btn-light">Светлая</button>
+            <button type="button" data-theme-choice="dark" id="theme-btn-dark">Тёмная</button>
+          </div>
+        </div>
         <div class="setting-row">
           <div>
             <div class="setting-label" id="setting-uilang-label">Язык интерфейса</div>
@@ -120,7 +167,7 @@
         <h2 id="modal-title">Сөздүккө кошуу</h2>
         <button type="button" class="close-btn" id="close-modal-btn" aria-label="Жабуу">×</button>
       </div>
-      <form id="custom-card-form" class="modal-form">
+      <form id="custom-card-form" class="modal-form" novalidate>
         <label>
           <span class="field-head-inline">
             <span>Кыргызча сөз же айкаш</span>
@@ -130,11 +177,13 @@
               <button type="button" class="letter-btn" data-char="ң" data-upper="Ң">ң</button>
             </span>
           </span>
-          <input type="text" name="kyrgyz" required placeholder="мөлтүр, сагыныч, ак жол…" data-ky-input="true" />
+          <input type="text" name="kyrgyz" required aria-describedby="kyrgyz-error" placeholder="мөлтүр, сагыныч, ак жол…" data-ky-input="true" />
+          <span class="field-error" id="kyrgyz-error" role="alert" hidden></span>
         </label>
         <label>
           <span>Мааниси</span>
-          <input type="text" name="meaning" required placeholder="Түшүндүрмөсү же котормосу" />
+          <input type="text" name="meaning" required aria-describedby="meaning-error" placeholder="Түшүндүрмөсү же котормосу" />
+          <span class="field-error" id="meaning-error" role="alert" hidden></span>
         </label>
         <label>
           <span>Мисал сүйлөм</span>
