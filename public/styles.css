@@ -2087,6 +2087,19 @@ html {
   line-height: 1.45;
 }
 
+/* === iOS Safe-Area & Touch Polish === */
+.topbar {
+  padding-top: env(safe-area-inset-top);
+}
+
+.page-main {
+  padding-bottom: calc(var(--space-2xl) + env(safe-area-inset-bottom));
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* === Responsive & Android Mobile Polish === */
 @media (max-width: 720px) {
   .focus-hero {

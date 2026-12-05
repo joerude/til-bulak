@@ -2259,6 +2259,16 @@ async function init() {
   buildGrammarOrder('all');
   resetFlashcardQueue('due');
   render();
+
+  if (
+    'serviceWorker' in navigator &&
+    window.location.hostname !== 'appassets.androidplatform.net' &&
+    (window.location.protocol === 'https:' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname === 'localhost')
+  ) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 
 // Native Android Back button bridge

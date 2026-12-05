@@ -93,8 +93,12 @@ class Store {
   }
 
   async init() {
-    const isAndroidWebView = window.location.hostname === 'appassets.androidplatform.net';
-    if (!isAndroidWebView) {
+    const host = window.location.hostname;
+    const isStaticHost =
+      host === 'appassets.androidplatform.net' ||
+      host.endsWith('.github.io') ||
+      window.location.protocol === 'file:';
+    if (!isStaticHost) {
       try {
         const res = await fetch('/api/state', { cache: 'no-store' });
         if (res.ok) {

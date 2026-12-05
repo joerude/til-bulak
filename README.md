@@ -14,6 +14,14 @@ Zero external dependencies. Runs locally on Node.js and stores all progress, spa
 - **Окуу (18 authentic readings):** Clickable RU/EN glosses (save straight to your deck), comprehension questions, and interactive fill-in-the-blank (Cloze) mode — including readings on the 12 traditional Kyrgyz months, word etymology, and calque-free Kyrgyz speech.
 - **Жазуу (36 prompts):** Daily writing prompts with clickable vocabulary hints, `RU | RU·EN | EN` reference toggle, quick `ө / ү / ң` buttons, `o'/u'/n'` shortcuts, Latin → Cyrillic auto-transliteration, on-screen Kyrgyz keyboard, and voice recording playback.
 
+## iPhone / iPad (iOS Offline PWA)
+
+Open **[https://joerude.github.io/til-bulak/](https://joerude.github.io/til-bulak/)** in Safari on your iPhone or iPad, then tap **Share → Add to Home Screen**:
+
+- Installs with the **Тил Булак** icon and opens full-screen without Safari browser chrome.
+- Works **100% offline** via Service Worker (all 408 cards, 110 drills, 18 readings, and 36 writing prompts cached on-device).
+- Saves all progress locally and auto-updates whenever you open it online.
+
 ## Android App (APK)
 
 Download the latest signed, offline Android APK directly from **[GitHub Releases](https://github.com/joerude/til-bulak/releases/latest)** (`til-bulak.apk`):
