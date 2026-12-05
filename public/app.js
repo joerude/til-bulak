@@ -2111,22 +2111,12 @@ function stopVoiceRecording() {
 }
 
 function openCustomCardModal() {
-  const pModal = document.getElementById('progress-modal');
-  if (pModal && !pModal.hidden) {
-    closeProgressModal();
-    return true;
-  }
   const modal = document.getElementById('custom-card-modal');
   modal.hidden = false;
   modal.querySelector('input[name="kyrgyz"]')?.focus();
 }
 
 function closeCustomCardModal() {
-  const pModal = document.getElementById('progress-modal');
-  if (pModal && !pModal.hidden) {
-    closeProgressModal();
-    return true;
-  }
   const modal = document.getElementById('custom-card-modal');
   modal.hidden = true;
   document.getElementById('custom-card-form')?.reset();
@@ -2135,11 +2125,14 @@ function closeCustomCardModal() {
 function setupGlobalEvents() {
   document.querySelectorAll('[data-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (!store.state.profile?.track) return;
+      if (!store.state.profile?.track) {
+        store.setTrack('heritage');
+      }
       ui.showOnboarding = false;
       ui.view = btn.dataset.view;
       if (ui.view === 'flashcards') resetFlashcardQueue(ui.selectedDeck);
       render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
     });
   });
 
