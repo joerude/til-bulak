@@ -2,6 +2,7 @@
 // with graceful localStorage fallback, plus behavioral progress & milestone tracking.
 
 import { getTrack } from './tracks.js';
+import { authSync, mergeProgressStates } from './auth-sync.js';
 
 const LOCAL_KEY = 'til-bulak-state-v1';
 
@@ -81,6 +82,7 @@ class Store {
     this.state = structuredClone(DEFAULT_STATE);
     this.serverConnected = false;
     this.saveTimer = null;
+    this.cloudTimer = null;
     this.listeners = new Set();
   }
 
@@ -107,27 +109,55 @@ class Store {
           this.state = mergeState(data);
           this.serverConnected = true;
           localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
-          this.emit();
-          return;
         }
       } catch {
         // fallback to localStorage
       }
     }
-    const cached = localStorage.getItem(LOCAL_KEY);
-    if (cached) {
-      try {
-        this.state = mergeState(JSON.parse(cached));
-      } catch {
-        // ignore corrupt cache
+    if (!this.serverConnected) {
+      const cached = localStorage.getItem(LOCAL_KEY);
+      if (cached) {
+        try {
+          this.state = mergeState(JSON.parse(cached));
+        } catch {
+          // ignore corrupt cache
+        }
       }
     }
+
+    authSync.setLocalServerAvailable(this.serverConnected);
+    await authSync.init();
+    if (authSync.session) {
+      await this.syncWithCloud().catch(() => {});
+    }
+    window.addEventListener('online', () => {
+      if (authSync.session) this.syncWithCloud().catch(() => {});
+    });
     this.emit();
+  }
+
+  async syncWithCloud() {
+    if (!authSync.session) return false;
+    const remote = await authSync.pullRemoteState();
+    if (remote) {
+      this.state = mergeState(mergeProgressStates(this.state, remote));
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
+      this.emit();
+    }
+    return authSync.pushRemoteState(this.state);
   }
 
   persist() {
     localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
     this.emit();
+
+    if (authSync.session) {
+      clearTimeout(this.cloudTimer);
+      this.cloudTimer = setTimeout(() => {
+        authSync.pushRemoteState(this.state);
+      }, 600);
+    }
+
     if (!this.serverConnected) return;
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(async () => {

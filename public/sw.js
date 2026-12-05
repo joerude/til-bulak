@@ -1,5 +1,5 @@
 // Offline-first Service Worker for Тил Булак iOS / Web PWA
-const CACHE_NAME = 'til-bulak-v1.7.0';
+const CACHE_NAME = 'til-bulak-v1.8.0';
 
 const PRECACHE_ASSETS = [
   './',
@@ -11,6 +11,8 @@ const PRECACHE_ASSETS = [
   './app.js',
   './js/store.js',
   './js/tracks.js',
+  './js/cloud-config.js',
+  './js/auth-sync.js',
   './js/kyrgyz-input.js',
   './js/kyrgyz-grammar.js',
   './data/kyrgyz-content.js',
@@ -50,7 +52,23 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Stale-while-revalidate: instant offline boot + silent background refresh when online
+  // Network-first for HTML navigations so online releases update immediately, with instant cache fallback offline
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for static assets: instant offline boot + silent background refresh when online
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

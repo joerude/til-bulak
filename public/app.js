@@ -7,6 +7,8 @@ import {
   JOURNAL_PROMPTS,
 } from './data/kyrgyz-content.js';
 import { store } from './js/store.js';
+import { authSync } from './js/auth-sync.js';
+import { getCloudConfig, saveCloudConfigOverride } from './js/cloud-config.js';
 import {
   KYRGYZ_KB_ROWS,
   SPECIAL_KYRGYZ_LETTERS,
@@ -37,6 +39,10 @@ const ui = {
   showOnboarding: false,
   showAllDecks: false,
   showAllMilestones: false,
+  authMode: 'login', // 'login' | 'register'
+  authError: '',
+  authBusy: false,
+  showCloudSetup: false,
   lastFocusedInput: null,
   modalOpener: null,
 
@@ -121,7 +127,7 @@ function applyTheme() {
   const effectiveDark = pref === 'dark' || (pref === 'auto' && prefersDark);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', effectiveDark ? '#1A1815' : '#EFE9DC');
+    metaTheme.setAttribute('content', effectiveDark ? '#141312' : '#FAF7F2');
   }
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     const active = btn.dataset.themeChoice === pref;
@@ -608,6 +614,249 @@ function renderProgressSheet() {
   document.getElementById('toggle-all-milestones-btn')?.addEventListener('click', () => {
     ui.showAllMilestones = !ui.showAllMilestones;
     renderProgressSheet();
+  });
+
+  renderAccountSection();
+}
+
+function renderAccountSection() {
+  const container = document.getElementById('account-section');
+  if (!container) return;
+  const uiLang = getUiLang();
+  const snap = authSync.getSnapshot();
+  const cfg = getCloudConfig();
+
+  const statusTextMap = {
+    idle: uiLang === 'ky' ? 'Жергиликтүү сакталууда' : 'Сохранено локально',
+    syncing: uiLang === 'ky' ? 'Шайкештештирилүүдө…' : 'Синхронизация…',
+    synced: uiLang === 'ky' ? 'Булут менен шайкеш' : 'Синхронизировано',
+    offline: uiLang === 'ky' ? 'Офлайн — тармак күтүлүүдө' : 'Офлайн — ждёт сети',
+    error: uiLang === 'ky' ? 'Шайкештирүү катасы' : 'Ошибка синхронизации',
+  };
+
+  if (snap.user) {
+    const providerLabel = snap.provider === 'supabase' ? 'Supabase Cloud' : uiLang === 'ky' ? 'Жергиликтүү аккаунт' : 'Локальный аккаунт';
+    container.innerHTML = `
+      <div class="account-card">
+        <div class="account-head">
+          <div>
+            <div class="kicker">${escapeHtml(uiLang === 'ky' ? 'Аккаунт жана шайкештирүү' : 'Аккаунт и синхронизация')}</div>
+            <div class="account-email">${escapeHtml(snap.user.email)}</div>
+            <div class="setting-sub">${escapeHtml(providerLabel)} · ${escapeHtml(statusTextMap[snap.syncStatus] || statusTextMap.idle)}</div>
+          </div>
+          <div class="account-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="sync-now-btn" ${ui.authBusy ? 'disabled' : ''}>
+              ${uiLang === 'ky' ? 'Шайкештирүү' : 'Синхронизировать'}
+            </button>
+            <button type="button" class="btn btn-quiet btn-sm" id="auth-signout-btn" ${ui.authBusy ? 'disabled' : ''}>
+              ${uiLang === 'ky' ? 'Чыгуу' : 'Выйти'}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('sync-now-btn')?.addEventListener('click', async () => {
+      ui.authBusy = true;
+      renderAccountSection();
+      try {
+        await store.syncWithCloud();
+        haptic(10);
+        showToast(uiLang === 'ky' ? 'Прогресс шайкештештирилди' : 'Прогресс синхронизирован');
+        render();
+      } catch {
+        showToast(uiLang === 'ky' ? 'Шайкештирүү ишке ашкан жок' : 'Не удалось синхронизировать');
+      } finally {
+        ui.authBusy = false;
+        renderAccountSection();
+      }
+    });
+
+    document.getElementById('auth-signout-btn')?.addEventListener('click', async () => {
+      await authSync.signOut();
+      showToast(uiLang === 'ky' ? 'Аккаунттан чыктыңыз' : 'Вы вышли из аккаунта');
+      renderAccountSection();
+    });
+    return;
+  }
+
+  const canAuth = snap.provider === 'supabase' || snap.provider === 'local';
+  const authFormHtml = canAuth
+    ? `
+      <div class="account-tabs-row">
+        <div class="segmented segmented-compact" role="group" aria-label="Режим входа">
+          <button type="button" class="${ui.authMode === 'login' ? 'active' : ''}" data-auth-mode="login">${uiLang === 'ky' ? 'Кирүү' : 'Вход'}</button>
+          <button type="button" class="${ui.authMode === 'register' ? 'active' : ''}" data-auth-mode="register">${uiLang === 'ky' ? 'Катталуу' : 'Регистрация'}</button>
+        </div>
+        <span class="setting-sub">${snap.provider === 'supabase' ? 'Supabase Cloud' : uiLang === 'ky' ? 'Жергиликтүү сервер' : 'Локальный сервер'}</span>
+      </div>
+
+      <form id="auth-form" class="account-form" novalidate>
+        <div class="account-fields">
+          <label>
+            <span class="setting-sub">Email</span>
+            <input type="email" name="email" autocomplete="email" required placeholder="you@example.com" />
+          </label>
+          <label>
+            <span class="setting-sub">${uiLang === 'ky' ? 'Сырсөз (кеминде 6 белги)' : 'Пароль (минимум 6 символов)'}</span>
+            <input type="password" name="password" autocomplete="${ui.authMode === 'register' ? 'new-password' : 'current-password'}" minlength="6" required placeholder="••••••" />
+          </label>
+        </div>
+        ${ui.authError ? `<div class="field-error" role="alert">${escapeHtml(ui.authError)}</div>` : ''}
+        <div class="account-form-foot">
+          <button type="submit" class="btn btn-ink btn-sm" ${ui.authBusy ? 'disabled' : ''}>
+            ${
+              ui.authBusy
+                ? uiLang === 'ky'
+                  ? 'Күтө туруңуз…'
+                  : 'Подождите…'
+                : ui.authMode === 'register'
+                  ? uiLang === 'ky'
+                    ? 'Аккаунт түзүү'
+                    : 'Создать аккаунт'
+                  : uiLang === 'ky'
+                    ? 'Кирүү'
+                    : 'Войти'
+            }
+          </button>
+          ${
+            snap.provider === 'supabase' && ui.authMode === 'login'
+              ? `<button type="button" class="text-link" id="auth-reset-btn">${uiLang === 'ky' ? 'Сырсөздү унуттуңузбу?' : 'Забыли пароль?'}</button>`
+              : ''
+          }
+        </div>
+      </form>
+    `
+    : `
+      <p class="setting-sub" style="margin-top:6px; line-height:1.5;">
+        ${
+          uiLang === 'ky'
+            ? 'Азыр офлайн-режимдесиз — бардык прогресс түзмөктө сакталат. iPhone, Android жана ПК ортосунда булут аркылуу шайкештирүү үчүн Supabase туташтырыңыз.'
+            : 'Сейчас вы в гостевом офлайн-режиме — весь прогресс сохраняется на этом устройстве. Для входа по email и синхронизации между iPhone, Android и ПК подключите бесплатный Supabase.'
+        }
+      </p>
+    `;
+
+  const cloudSetupHtml = ui.showCloudSetup
+    ? `
+      <form id="cloud-config-form" class="account-form" style="margin-top:12px;">
+        <div class="account-fields">
+          <label>
+            <span class="setting-sub">Supabase Project URL</span>
+            <input type="url" name="supabaseUrl" value="${escapeHtml(cfg.supabaseUrl)}" placeholder="https://xxxx.supabase.co" />
+          </label>
+          <label>
+            <span class="setting-sub">Supabase Anon Key</span>
+            <input type="text" name="supabaseAnonKey" value="${escapeHtml(cfg.supabaseAnonKey)}" placeholder="eyJ…" />
+          </label>
+        </div>
+        <div class="account-form-foot">
+          <button type="submit" class="btn btn-outline btn-sm">${uiLang === 'ky' ? 'Сактоо' : 'Сохранить ключи'}</button>
+          <button type="button" class="text-link" id="toggle-cloud-setup-btn">${uiLang === 'ky' ? 'Жабуу' : 'Скрыть'}</button>
+        </div>
+      </form>
+    `
+    : `
+      <div style="margin-top:10px;">
+        <button type="button" class="text-link" id="toggle-cloud-setup-btn">
+          ${cfg.configured ? (uiLang === 'ky' ? 'Supabase жөндөөлөрү' : 'Настройки Supabase') : uiLang === 'ky' ? 'Supabase булутун туташтыруу' : 'Подключить Supabase (облачная синхронизация)'}
+        </button>
+      </div>
+    `;
+
+  container.innerHTML = `
+    <div class="account-card">
+      <div class="kicker">${escapeHtml(uiLang === 'ky' ? 'Аккаунт жана шайкештирүү' : 'Аккаунт и синхронизация')}</div>
+      ${authFormHtml}
+      ${cloudSetupHtml}
+    </div>
+  `;
+
+  container.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.authMode = btn.dataset.authMode;
+      ui.authError = '';
+      renderAccountSection();
+    });
+  });
+
+  document.getElementById('toggle-cloud-setup-btn')?.addEventListener('click', () => {
+    ui.showCloudSetup = !ui.showCloudSetup;
+    renderAccountSection();
+  });
+
+  document.getElementById('cloud-config-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    saveCloudConfigOverride(fd.get('supabaseUrl'), fd.get('supabaseAnonKey'));
+    ui.showCloudSetup = false;
+    ui.authError = '';
+    await authSync.init();
+    showToast(uiLang === 'ky' ? 'Supabase жөндөлдү' : 'Настройки Supabase сохранены');
+    renderAccountSection();
+  });
+
+  document.getElementById('auth-reset-btn')?.addEventListener('click', async () => {
+    const emailInput = container.querySelector('#auth-form input[name="email"]');
+    const email = String(emailInput?.value || '').trim();
+    if (!email || !email.includes('@')) {
+      ui.authError = uiLang === 'ky' ? 'Адегенде email жазыңыз' : 'Сначала введите ваш email';
+      renderAccountSection();
+      return;
+    }
+    try {
+      await authSync.resetPassword(email);
+      ui.authError = '';
+      showToast(uiLang === 'ky' ? 'Сырсөздү калыбына келтирүү каты жөнөтүлдү' : 'Письмо для сброса пароля отправлено');
+      renderAccountSection();
+    } catch (err) {
+      ui.authError = err.message;
+      renderAccountSection();
+    }
+  });
+
+  document.getElementById('auth-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const email = String(fd.get('email') || '').trim();
+    const password = String(fd.get('password') || '');
+    if (!email || !email.includes('@')) {
+      ui.authError = uiLang === 'ky' ? 'Туура email жазыңыз' : 'Введите корректный email';
+      renderAccountSection();
+      return;
+    }
+    if (password.length < 6) {
+      ui.authError = uiLang === 'ky' ? 'Сырсөз кеминде 6 белгиден турушу керек' : 'Пароль должен быть не короче 6 символов';
+      renderAccountSection();
+      return;
+    }
+
+    ui.authBusy = true;
+    ui.authError = '';
+    renderAccountSection();
+    try {
+      if (ui.authMode === 'register') {
+        const res = await authSync.signUp(email, password);
+        if (res.needsEmailConfirm) {
+          showToast(uiLang === 'ky' ? 'Email дарегиңизди тастыктаңыз' : 'Подтвердите email по ссылке из письма');
+        } else {
+          await store.syncWithCloud();
+          haptic(15);
+          showToast(uiLang === 'ky' ? 'Аккаунт түзүлдү жана прогресс сакталды' : 'Аккаунт создан, прогресс синхронизирован');
+        }
+      } else {
+        await authSync.signIn(email, password);
+        await store.syncWithCloud();
+        haptic(15);
+        showToast(uiLang === 'ky' ? 'Кош келиңиз! Прогресс жүктөлдү' : 'Вход выполнен, прогресс объединён');
+      }
+      render();
+    } catch (err) {
+      ui.authError = err.message || 'Ошибка входа';
+    } finally {
+      ui.authBusy = false;
+      renderAccountSection();
+    }
   });
 }
 
@@ -2389,6 +2638,10 @@ async function init() {
   setupGlobalEvents();
   await store.init();
   store.subscribe(() => updateTopbar());
+  authSync.subscribe(() => {
+    const modal = document.getElementById('progress-modal');
+    if (modal && !modal.hidden) renderAccountSection();
+  });
   buildGrammarOrder('all');
   resetFlashcardQueue('due');
   render();

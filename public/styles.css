@@ -1601,6 +1601,88 @@ html {
   border-top: var(--rule-hair) solid var(--color-ink);
 }
 
+/* Account & Cloud Sync Card */
+.account-section {
+  margin-top: var(--space-lg);
+}
+
+.account-card {
+  padding: var(--space-md);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+
+.account-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.account-email {
+  margin-top: var(--space-2xs);
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-ink);
+  word-break: break-word;
+}
+
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+
+.account-tabs-row {
+  margin-top: var(--space-xs);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.account-form {
+  margin-top: var(--space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.account-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.account-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.account-fields input {
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+}
+
+.account-form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
 .setting-row {
   display: flex;
   align-items: center;
@@ -2164,6 +2246,9 @@ button {
   .sheet-progress-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-md);
+  }
+  .account-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
   .setting-row {
     flex-direction: column;

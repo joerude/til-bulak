@@ -32,7 +32,7 @@ import androidx.webkit.WebViewClientCompat;
 public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = "https://appassets.androidplatform.net/www/index.html";
-    private static final int PAPER_COLOR = Color.parseColor("#EFE9DC");
+    private static final int PAPER_COLOR = Color.parseColor("#FAF7F2");
 
     private WebView webView;
     private PermissionRequest pendingWebPermission;

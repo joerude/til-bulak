@@ -69,5 +69,5 @@ jobs:
           else
             gh release create "$TAG" til-bulak.apk \
               --title "Тил Булак ${TAG} (Hallmark Vellum · Signed Release APK)" \
-              --notes "Offline signed release Android APK for Тил Булак ${TAG} (UI/UX Pro Max upgrades: native mobile Bottom Tab Bar with vector SVG icons, Vellum Night Dark Mode with Auto/Light/Dark switch, 44px+ touch targets, WCAG 2.2 AA focus management & skip-link, inline form validation, and subtle tactile haptic feedback). Signed with persistent release key for seamless in-place upgrades."
+              --notes "Offline signed release Android APK for Тил Булак ${TAG} (Shyrdak & Felt palette: warm ivory + deep Kyrgyz carmine/terracotta + clean neutral graphite dark mode; Offline-First Account & Cloud Sync with Email/Password + Supabase schema + lossless state merge). Signed with persistent release key for seamless in-place upgrades."
           fi

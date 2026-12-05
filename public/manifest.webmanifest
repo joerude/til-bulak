@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#EFE9DC",
-  "theme_color": "#EFE9DC",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
   "lang": "ky",
   "categories": ["education"],
   "icons": [
