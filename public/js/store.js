@@ -163,9 +163,8 @@ class Store {
   }
 
   getUiLang() {
-    if (this.state.profile?.uiLang) return this.state.profile.uiLang;
-    if (this.state.profile?.track) return getTrack(this.state.profile.track).defaultUiLang;
-    return 'ru-ky';
+    const raw = this.state.profile?.uiLang || (this.state.profile?.track ? getTrack(this.state.profile.track).defaultUiLang : 'ru');
+    return raw === 'ky' ? 'ky' : 'ru';
   }
 
   getDailyGoal() {

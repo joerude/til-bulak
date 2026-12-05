@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#EFE9DC" />
-  <meta name="description" content="Тил Булак: офлайн-студия кыргызского языка с 3 маршрутами (новичок с русского, практик, носитель), 408 карточками, 110 упражнениями, 18 текстами и системой прогресса." />
+  <meta name="description" content="Тил Булак: спокойная офлайн-студия кыргызского языка с 3 маршрутами, 408 карточками, 110 упражнениями, 18 текстами и системой прогресса Булак." />
   <title>Тил Булак: Кыргыз тили</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -25,35 +25,86 @@
       </button>
 
       <nav class="topnav" aria-label="Бөлүмдөр">
-        <button type="button" class="nav-tab active" data-view="home"><span id="nav-label-home">Бүгүн</span></button>
+        <button type="button" class="nav-tab active" data-view="home"><span id="nav-label-home">Сегодня</span></button>
         <button type="button" class="nav-tab" data-view="flashcards">
-          <span id="nav-label-flashcards">Сөздүк</span>
+          <span id="nav-label-flashcards">Словарь</span>
           <span class="nav-count num" id="nav-due-count"></span>
         </button>
-        <button type="button" class="nav-tab" data-view="grammar"><span id="nav-label-grammar">Жөндөмө</span></button>
-        <button type="button" class="nav-tab" data-view="reading"><span id="nav-label-reading">Окуу</span></button>
-        <button type="button" class="nav-tab" data-view="journal"><span id="nav-label-journal">Жазуу</span></button>
+        <button type="button" class="nav-tab" data-view="grammar"><span id="nav-label-grammar">Падежи</span></button>
+        <button type="button" class="nav-tab" data-view="reading"><span id="nav-label-reading">Чтение</span></button>
+        <button type="button" class="nav-tab" data-view="journal"><span id="nav-label-journal">Дневник</span></button>
       </nav>
 
       <div class="topbar-tools">
-        <div class="ref-lang-switch" role="group" aria-label="Түшүндүрмө тили" title="Түшүндүрмө тили (RU / EN)">
-          <button type="button" class="ref-lang-btn" data-ref-lang="ru">RU</button>
-          <button type="button" class="ref-lang-btn active" data-ref-lang="both">RU+EN</button>
-          <button type="button" class="ref-lang-btn" data-ref-lang="en">EN</button>
-        </div>
-        <div class="topbar-letters" title="Кыргыз тамгаларын кошуу же көчүрүү (Shift — баш тамга)">
-          <button type="button" class="letter-btn" data-char="ө" data-upper="Ө">ө</button>
-          <button type="button" class="letter-btn" data-char="ү" data-upper="Ү">ү</button>
-          <button type="button" class="letter-btn" data-char="ң" data-upper="Ң">ң</button>
-        </div>
+        <button type="button" class="progress-pill-btn" id="progress-pill-btn" aria-label="Прогресс и настройки" hidden>
+          <span id="pill-rank">Тамчы</span>
+          <span class="pill-sep" aria-hidden="true">·</span>
+          <span class="num pill-goal" id="pill-goal">0/10</span>
+        </button>
       </div>
     </div>
-    <div class="progress-ribbon" id="progress-ribbon" hidden></div>
+    <div class="ambient-goal-track" id="ambient-goal-track" aria-hidden="true" hidden>
+      <div class="ambient-goal-fill" id="ambient-goal-fill"></div>
+    </div>
   </header>
 
   <main class="page-main">
     <div id="view-container" class="app-container"></div>
   </main>
+
+  <!-- Unified Progress & Settings Sheet -->
+  <div class="modal-backdrop" id="progress-modal" hidden>
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="progress-modal-title">
+      <div class="modal-head">
+        <h2 id="progress-modal-title">Прогресс и настройки</h2>
+        <button type="button" class="close-btn" id="close-progress-modal-btn" aria-label="Закрыть">×</button>
+      </div>
+      <div id="progress-sheet-body"></div>
+      <div class="settings-block">
+        <div class="setting-row">
+          <div>
+            <div class="setting-label" id="setting-uilang-label">Язык интерфейса</div>
+            <div class="setting-sub" id="setting-uilang-sub">Меню и пояснения</div>
+          </div>
+          <div class="segmented segmented-compact" role="group" aria-label="Язык интерфейса">
+            <button type="button" data-ui-lang="ru">Русский</button>
+            <button type="button" data-ui-lang="ky">Кыргызча</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label" id="setting-reflang-label">Язык переводов</div>
+            <div class="setting-sub" id="setting-reflang-sub">Подсказки в карточках и текстах</div>
+          </div>
+          <div class="ref-lang-switch" role="group" aria-label="Язык переводов">
+            <button type="button" class="ref-lang-btn" data-ref-lang="ru">RU</button>
+            <button type="button" class="ref-lang-btn active" data-ref-lang="both">RU+EN</button>
+            <button type="button" class="ref-lang-btn" data-ref-lang="en">EN</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label" id="setting-track-label">Учебный маршрут</div>
+            <div class="setting-sub" id="setting-track-current">Новичок / Практик / Носитель</div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="sheet-switch-track-btn">Сменить</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label" id="setting-backup-label">Локальная копия</div>
+            <div class="setting-sub" id="setting-backup-sub">Весь прогресс хранится на устройстве</div>
+          </div>
+          <div style="display:flex; gap:12px; align-items:center;">
+            <button type="button" class="text-link" id="export-backup-btn">Экспорт JSON</button>
+            <label class="text-link" style="cursor:pointer;">
+              <span id="import-backup-label">Импорт</span>
+              <input type="file" id="import-backup-input" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Add Custom Word Modal -->
   <div class="modal-backdrop" id="custom-card-modal" hidden>
@@ -64,7 +115,14 @@
       </div>
       <form id="custom-card-form" class="modal-form">
         <label>
-          <span>Кыргызча сөз же айкаш</span>
+          <span class="field-head-inline">
+            <span>Кыргызча сөз же айкаш</span>
+            <span class="inline-letters">
+              <button type="button" class="letter-btn" data-char="ө" data-upper="Ө">ө</button>
+              <button type="button" class="letter-btn" data-char="ү" data-upper="Ү">ү</button>
+              <button type="button" class="letter-btn" data-char="ң" data-upper="Ң">ң</button>
+            </span>
+          </span>
           <input type="text" name="kyrgyz" required placeholder="мөлтүр, сагыныч, ак жол…" data-ky-input="true" />
         </label>
         <label>
